@@ -34,9 +34,7 @@ export default function DesignHomeMobile() {
                     <span className="text-base font-semibold tracking-tight">
                       {page.title || page.route_path}
                     </span>
-                    <span className="text-muted-foreground text-xs">
-                      {counts(page)}
-                    </span>
+                    <span className="text-muted-foreground text-xs">{counts(page)}</span>
                   </a>
                   <div className="flex snap-x snap-mandatory items-start gap-3 overflow-x-auto overscroll-x-contain">
                     {CLIENTS.map(({ client }) => (

@@ -17,6 +17,7 @@ import type { Change, Client, Note, PageDetail, Portal, Shot } from "@/component
 import type { Loaded } from "@/components/design/use-design";
 
 import { ErrorState } from "@/components/common";
+import { DeviceFrame } from "@/components/eldoraui/device-frame";
 import { Badge, type BadgeProps } from "@/components/reui/badge";
 import {
   Frame,
@@ -50,10 +51,10 @@ import { apiSend } from "@/lib/api";
 import { shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-export const CLIENTS: { client: Client; label: string; icon: LucideIcon; ratio: string }[] = [
-  { client: "desktop", label: "Desktop", icon: MonitorIcon, ratio: "aspect-[16/10]" },
-  { client: "tablet", label: "Tablet", icon: TabletIcon, ratio: "aspect-[4/3]" },
-  { client: "mobile", label: "Mobile", icon: SmartphoneIcon, ratio: "aspect-[9/19]" },
+export const CLIENTS: { client: Client; label: string; icon: LucideIcon }[] = [
+  { client: "desktop", label: "Desktop", icon: MonitorIcon },
+  { client: "tablet", label: "Tablet", icon: TabletIcon },
+  { client: "mobile", label: "Mobile", icon: SmartphoneIcon },
 ];
 
 /** One client's picture. A missing one says so: an empty frame would read as a blank page. */
@@ -68,31 +69,28 @@ export function ShotView({
   title: string;
   className?: string;
 }) {
-  const { label, ratio } = CLIENTS.find((c) => c.client === client)!;
+  const { label } = CLIENTS.find((c) => c.client === client)!;
   const shot = shots.find((s) => s.client === client);
   return (
     <figure className={cn("flex min-w-0 flex-col gap-1.5", className)}>
-      {shot ? (
-        <a href={shot.image_url} target="_blank" rel="noreferrer">
-          <img
-            src={shot.image_url}
-            alt={`${title} on ${label.toLowerCase()}`}
-            loading="lazy"
-            decoding="async"
-            className={cn("bg-muted w-full object-cover object-top", ratio)}
-          />
-        </a>
-      ) : (
-        <div
-          className={cn(
-            "bg-muted/50 text-muted-foreground flex w-full flex-col items-center justify-center gap-1.5 text-xs",
-            ratio,
-          )}
-        >
-          <ImageOffIcon className="size-4" aria-hidden="true" />
-          No screenshot
-        </div>
-      )}
+      <DeviceFrame client={client}>
+        {shot ? (
+          <a href={shot.image_url} target="_blank" rel="noreferrer" className="block size-full">
+            <img
+              src={shot.image_url}
+              alt={`${title} on ${label.toLowerCase()}`}
+              loading="lazy"
+              decoding="async"
+              className="size-full object-cover object-top"
+            />
+          </a>
+        ) : (
+          <div className="text-muted-foreground flex size-full flex-col items-center justify-center gap-1.5 text-center text-xs">
+            <ImageOffIcon className="size-4" aria-hidden="true" />
+            No screenshot
+          </div>
+        )}
+      </DeviceFrame>
       <figcaption className="text-muted-foreground text-xs">
         {label}
         {shot && ` · ${shortDate(shot.captured_at)}`}

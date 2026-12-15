@@ -20,7 +20,8 @@ import {
 import { usePage } from "@/components/design/use-page";
 import { shortDate } from "@/lib/format";
 
-const WIDTH = { desktop: "flex-[16]", tablet: "flex-[13.3]", mobile: "flex-[4.75]" };
+// The shares are the shapes of the 3 devices, so all 3 stand equally tall.
+const WIDTH = { desktop: "flex-[16.4]", tablet: "flex-[13.1]", mobile: "flex-[4.95]" };
 
 const Trio = ({ shots, title }: { shots: Shot[]; title: string }) => (
   <div className="flex items-start gap-6">
