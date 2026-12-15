@@ -136,7 +136,13 @@ export function PortalLinks({ portal, size = "sm" }: { portal: Portal; size?: "s
 
 export function Libraries({ portal }: { portal: Portal }) {
   if (portal.libraries.length === 0)
-    return <p className="text-muted-foreground text-sm">No libraries recorded.</p>;
+    return (
+      <p className="text-muted-foreground max-w-prose text-sm">
+        No libraries recorded. An agent adds them with{" "}
+        <code className="break-all">PUT /api/design/{portal.project.key}/libraries</code> in Colby
+        Maestro.
+      </p>
+    );
   return (
     <div className="flex flex-wrap gap-1.5">
       {portal.libraries.map((lib) => (
