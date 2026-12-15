@@ -57,6 +57,12 @@ try {
     if (!answer?.ok()) throw new Error(`${url} answered ${answer?.status()} on ${client}`);
     // Not "networkidle": the toolbar's stream keeps the network busy.
     await page.waitForTimeout(6000);
+    // On a slow machine 6 seconds is not enough. A page that still loads stops the upload.
+    await page.waitForFunction(
+      () => !document.querySelector('[aria-busy="true"], [data-slot="skeleton"]'),
+      undefined,
+      { timeout: 60_000 },
+    );
     await page.addStyleTag({
       content: "[data-feedback-toolbar],astro-dev-toolbar{display:none!important}",
     });
