@@ -1,0 +1,20 @@
+---
+/** /design: every page of this app on desktop, tablet and mobile. Content comes from Colby Maestro. */
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { PageBody, PageToolbar } from "@/components/blocks/app-shell-2/components/page-shell";
+import DeviceSurface from "@/components/device/DeviceSurface.astro";
+import Desktop from "@/components/design/DesignHome.desktop";
+import Mobile from "@/components/design/DesignHome.mobile";
+import Tablet from "@/components/design/DesignHome.tablet";
+---
+
+<BaseLayout title="Design" description="Every page of this app on desktop, tablet and mobile.">
+  <PageBody>
+    <PageToolbar title="Design" description="Every page on desktop, tablet and mobile, with what is still missing." />
+    <DeviceSurface>
+      <Desktop slot="desktop" client:load />
+      <Tablet slot="tablet" client:load />
+      <Mobile slot="mobile" client:load />
+    </DeviceSurface>
+  </PageBody>
+</BaseLayout>

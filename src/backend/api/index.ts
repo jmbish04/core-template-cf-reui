@@ -35,6 +35,7 @@ import { healthRouter } from "./routes/health";
 import { inboxRouter } from "./routes/inbox";
 import { activityRouter } from "./routes/activity";
 import { dashboardRouter } from "./routes/dashboard";
+import { designRouter } from "./routes/design";
 import { notificationsRouter } from "./routes/notifications";
 import { projectsRouter } from "./routes/projects";
 import { seedRouter } from "./routes/seed";
@@ -123,6 +124,8 @@ app.route("/api/health", healthRouter);
 app.route("/api/config", configRouter);
 app.route("/api/admin", adminRouter);
 app.route("/api/docs", docsRouter);
+// Signed-in only: it forwards to Colby Maestro with the Worker's own key.
+app.route("/api/design", designRouter);
 
 // Feature APIs (open — see auth note above)
 app.route("/api/projects", projectsRouter);

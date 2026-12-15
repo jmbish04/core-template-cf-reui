@@ -15,6 +15,7 @@ import { env } from "cloudflare:workers";
 
 import HeadSEO from "@/components/HeadSEO.astro";
 import { AppShell } from "@/components/blocks/app-shell-2/components/app-shell";
+import { ReviewToolbar } from "@/components/ReviewToolbar";
 import { readWorkerIdentity } from "@/shared/worker-identity";
 
 interface Props {
@@ -39,6 +40,11 @@ const identity = readWorkerIdentity(env);
   <head>
     <HeadSEO title={title} description={description} ogImage={ogImage} />
     <script is:inline>
+      // An iPad says it is a Mac, so the server picks "desktop". Touch points tell them apart.
+      if (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 && !/device_surface=/.test(document.cookie)) {
+        document.cookie = "device_surface=tablet; Path=/; Max-Age=34560000; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
+        if (/device_surface=/.test(document.cookie)) location.reload();
+      }
       try {
         if (localStorage.getItem("theme") === "light") document.documentElement.classList.remove("dark");
       } catch {}
@@ -54,5 +60,6 @@ const identity = readWorkerIdentity(env);
     >
       <slot />
     </AppShell>
+    {import.meta.env.DEV && <ReviewToolbar client:only="react" />}
   </body>
 </html>

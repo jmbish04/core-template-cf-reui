@@ -23,6 +23,7 @@ import {
   LayoutDashboardIcon,
   ListChecksIcon,
   NotebookPenIcon,
+  PaletteIcon,
   SettingsIcon,
   WrenchIcon,
   type LucideIcon,
@@ -135,6 +136,7 @@ export const navGroups: NavGroup[] = [
 /** Shell contract: always at the foot of the rail, never behind a footer. */
 export const devLinks: NavItem[] = [
   { href: "/docs", label: "Docs", icon: BookOpenIcon },
+  { href: "/design", label: "Design", icon: PaletteIcon },
   { href: "/openapi.json", label: "openapi.json", icon: BracesIcon },
   { href: "/scalar", label: "Scalar", icon: BracesIcon },
   { href: "/swagger", label: "Swagger", icon: BracesIcon },
