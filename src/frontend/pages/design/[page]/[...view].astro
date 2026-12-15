@@ -1,0 +1,24 @@
+---
+/** /design/{page}, /design/{page}/screenshots and /design/{page}/changes. */
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { PageBody } from "@/components/blocks/app-shell-2/components/page-shell";
+import DeviceSurface from "@/components/device/DeviceSurface.astro";
+import Desktop from "@/components/design/DesignPage.desktop";
+import Mobile from "@/components/design/DesignPage.mobile";
+import Tablet from "@/components/design/DesignPage.tablet";
+import { VIEWS } from "@/components/design/views";
+
+const slug = Astro.params.page ?? "";
+const match = VIEWS.find((v) => v.path === (Astro.params.view ? `/${Astro.params.view}` : ""));
+if (!match) return new Response("Not found", { status: 404 });
+---
+
+<BaseLayout title={`Design: ${slug}`} description="Goal, journey, screenshots and changes for one page.">
+  <PageBody>
+    <DeviceSurface>
+      <Desktop slot="desktop" client:load slug={slug} view={match.view} />
+      <Tablet slot="tablet" client:load slug={slug} view={match.view} />
+      <Mobile slot="mobile" client:load slug={slug} view={match.view} />
+    </DeviceSurface>
+  </PageBody>
+</BaseLayout>

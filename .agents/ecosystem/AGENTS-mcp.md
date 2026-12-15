@@ -118,56 +118,43 @@ Bring numbers, not an idea:
 
 **If he says yes:** run a **complete audit** first — every tool, its schema size,
 its handler, its auth, who calls it — then derive a **comprehensive plan**, and
-only then file an **epic plus its child tasks** in Colby Maestro
-(via MCP `execute` passing `parent_task_id`, or `POST /api/tasks`; remember
-both want `task_type` and `priority` explicitly). The epic carries the measured
-before/after and the audit; each task is one shippable step. Rules for writing
+only then file an **epic plus its child issues** in Colby Maestro
+(via MCP `execute` passing `parent_task_id`, or `POST /api/issues`; remember
+every create needs `task_type`, `priority`, `severity` and
+`estimate.total_tokens`, sized from the audit). The epic carries the measured
+before/after and the audit; each issue is one shippable step. Rules for writing
 them: `~/AGENTS-maestro.md`.
 
-## Question 2 — spawn an Orca task force to execute it?
+## Question 2 — dispatch the work to the farm?
 
 Ask this **at the same time**, so he answers both in one pass. If yes, do it
-**after** the tasks exist in Maestro, and **run it on the farm, not this Mac** —
+**after** the issues exist in Maestro, and **run it on the farm, not this Mac** —
 the point is that his laptop stays responsive.
 
-**Target: `claude-farm`** (`orca host list` → a connected linux host; today
-`--host ssh:ssh-1788878203605-unbd8l`, also reachable as
-`--environment claude-farm`). **Resolve the id at run time — do not paste that
-one.** There is no `orca farm` command; the host is selected with `--host`.
-
-**1. Make sure the project exists on that host.** Orca knew about 0 repos and 0
-projects here on 2026-09-13, so assume setup is needed rather than skipping it:
+**Target: `claude-farm-1` or `claude-farm-2`, through `assign`.** A hook refuses any
+other way of starting an agent there:
 
 ```bash
-orca host list --json                 # result.hosts[] -> the farm's id + selector
-orca repo add --path /Volumes/Projects/workers/<repo>     # register locally
-orca project list --json
-orca project setups --project <id> --host <farm-host-id> --json   # already there?
-orca project setup-clone --project <id> --host <farm-host-id> \
-    --url <clone-url> --destination <path-on-farm>
-# or, if the checkout already exists on the farm:
-orca project setup-existing-folder --project <id> --host <farm-host-id> --path <path>
+assign status --host claude-farm-1    # every backend's health, before you plan a fan-out
+
+ssh claude-farm-1 'git -C /home/colby/src/<repo> worktree add -b mcp-codemode-<repo> \
+    /home/colby/src/<repo>-codemode origin/main'
+
+assign claude --host claude-farm-1 --cwd /home/colby/src/<repo>-codemode --issue <id> --bg \
+  -p "<the plan, the Maestro epic id, and the child issue ids>"
 ```
 
-**2. Spawn the work with the prompt attached.** `worktree create` makes the
-worktree *and* starts an agent on it:
-
-```bash
-orca worktree create --name mcp-codemode-<repo> \
-  --project <id> --host <farm-host-id> \
-  --agent <agent-id> \
-  --prompt "<the plan, the Maestro epic id, and the child task ids>"
-```
-
-Then follow it with `orca worktree list`, `orca terminal read`, and
-`orca terminal send --text … --enter` to steer it. Do not `--activate` a farm
-worktree from a local session unless Justin asked to watch it.
+Backends are `claude`, `gemini` (routes to `agy`), `agy`, `codex` and `ollama`.
+The queue and each box's free memory are on the control plane at
+`http://127.0.0.1:8798/`, on this Mac — read it before dispatching a long job.
+The measured environment, including why a transcript is the wrong place to read
+progress from, is the **`claude-farm`** skill.
 
 **The prompt must be self-contained.** The farm agent cannot see this
-conversation: give it the Maestro **epic id and task ids**, the measured
-before/after numbers, the audit findings, and the instruction to claim its task
-before starting and keep the worklog current. A spawned agent that does not
-claim its task is invisible work happening on another machine.
+conversation: give it the Maestro **epic id and issue ids**, the measured
+before/after numbers, the audit findings, and the instruction to claim its issue
+before starting and keep the worklog current. A dispatched agent that does not
+claim its issue is invisible work happening on another machine.
 
 **If he says no to either question, that is the end of it.** File the
 lessons-learned proposals as normal and move on — do not re-raise the upgrade in

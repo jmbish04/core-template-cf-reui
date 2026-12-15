@@ -15,6 +15,7 @@ import { env } from "cloudflare:workers";
 
 import HeadSEO from "@/components/HeadSEO.astro";
 import { AppShell } from "@/components/blocks/app-shell-2/components/app-shell";
+import { ReviewToolbar } from "@/components/ReviewToolbar";
 import { readWorkerIdentity } from "@/shared/worker-identity";
 
 interface Props {
@@ -25,10 +26,12 @@ interface Props {
 
 const { title, description, ogImage } = Astro.props;
 const activePath = Astro.url.pathname;
-const defaultOpen = Astro.cookies.get("sidebar_state")?.value !== "false";
 // Resolved server-side by src/frontend/middleware.ts, so the page renders one
 // variant rather than shipping three and flashing the wrong one.
 const device = Astro.locals.device;
+// A phone held sideways is wide enough for the full sidebar, which then takes 30% of the page.
+const sidebar = Astro.cookies.get("sidebar_state")?.value;
+const defaultOpen = sidebar ? sidebar !== "false" : device.surface !== "mobile";
 // Never a literal: this repo is a template, and a hardcoded name or repo link
 // would make every fork display the template's identity instead of its own.
 const identity = readWorkerIdentity(env);
@@ -39,6 +42,11 @@ const identity = readWorkerIdentity(env);
   <head>
     <HeadSEO title={title} description={description} ogImage={ogImage} />
     <script is:inline>
+      // An iPad says it is a Mac, so the server picks "desktop". Touch points tell them apart.
+      if (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 && !/device_surface=/.test(document.cookie)) {
+        document.cookie = "device_surface=tablet; Path=/; Max-Age=34560000; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
+        if (/device_surface=/.test(document.cookie)) location.reload();
+      }
       try {
         if (localStorage.getItem("theme") === "light") document.documentElement.classList.remove("dark");
       } catch {}
@@ -54,5 +62,6 @@ const identity = readWorkerIdentity(env);
     >
       <slot />
     </AppShell>
+    {import.meta.env.DEV && <ReviewToolbar client:only="react" />}
   </body>
 </html>

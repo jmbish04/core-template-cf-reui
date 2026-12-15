@@ -4,6 +4,9 @@ import react from "@astrojs/react";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
 
+import pkg from "./package.json" with { type: "json" };
+import { designDev } from "./scripts/design-dev";
+
 const site = process.env.SITE ?? "http://localhost:4321";
 const base = process.env.BASE || "/";
 
@@ -37,6 +40,7 @@ export default defineConfig({
   integrations: [react()],
   vite: {
     plugins: [
+      designDev(process.env.MAESTRO_PROJECT ?? pkg.name),
       // Cast through the Vite plugin type to work around the current
       // Vite/@tailwindcss-vite HotUpdateOptions mismatch without dropping
       // type information entirely.

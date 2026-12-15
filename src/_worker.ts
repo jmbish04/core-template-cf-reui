@@ -46,7 +46,13 @@ function isApiPath(pathname: string): boolean {
 // `as any` bridges the lib.dom (Hono) vs @cloudflare/workers-types `Request` friction.
 const handler = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
-    if (isApiPath(new URL(request.url).pathname)) {
+    const url = new URL(request.url);
+    // The portal as one Markdown file, for agents. Same proxy, same sign-in.
+    if (url.pathname === "/design.md") {
+      url.pathname = "/api/design/design.md";
+      return honoApp.fetch(new Request(url, request as any) as any, env, ctx);
+    }
+    if (isApiPath(url.pathname)) {
       return honoApp.fetch(request as any, env, ctx);
     }
     return handle(request as any, env as any, ctx as any);

@@ -124,6 +124,19 @@ blocks 2026-09-26. Authority: the ReUI Astro React design system
 - **Local UI dev without Cloudflare auth:** `CF_REMOTE_BINDINGS=0 pnpm exec astro dev`
   renders pages without remote bindings. `/api/*` is served by the Hono worker, so
   data and chat only work under `pnpm run build && pnpm exec wrangler dev`.
+- **3 layouts per page.** Every page has `<Name>.desktop.tsx`, `<Name>.tablet.tsx` and
+  `<Name>.mobile.tsx`, joined in the `.astro` file by `<DeviceSurface>` with one slot each.
+  The server picks one from the user agent, so the URL stays the same and the other 2 send
+  nothing. `pages/design/index.astro` is the worked example. The tablet is mostly the Tesla
+  browser: little JavaScript, 1 large image at a time, no animation.
+- **`/design`** shows every page on the 3 clients, with its goal, journey, hookups, mockups
+  and change log. `/design.md` is the same as one file. The content is in Colby Maestro
+  (`/api/design/{project}`); this app holds only the shell and a signed-in proxy. The project
+  key is `WORKER_NAME`; set the `MAESTRO_PROJECT` var when Maestro uses another key. Record a
+  page and its changes in Maestro, never in this repo.
+  `pnpm design:shots <slug> <url> <issue>` takes the 3 screenshots and sends them. Look at them.
+- **Agentation** runs in `astro dev` only. Its notes go to Maestro; read them with
+  `GET /api/design/{project}/notes?status=pending&wait=25`.
 
 ## The Worker describes itself — five derived vars
 

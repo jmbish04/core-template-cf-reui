@@ -609,6 +609,182 @@ allowance. Consolidation is the whole game.
 
 ---
 
+## Observability bills by the byte from 2026-12-01 — logs on, traces off
+
+**This section reverses an earlier rule in these files.** The canonical
+`wrangler.jsonc` used to carry the comment *"Full observability. Do not trim
+this."* with logs **and** traces at 100%. That was correct while Observability
+was metered in log *events* with a 20,000,000/month allowance nobody was close to
+hitting. It stops being correct on **2026-12-01**, and the sample now ships logs
+on, traces off. Record: `decisions/2026-11-11-observability-cost-strategy.md`.
+
+| | Until 2026-12-01 | From 2026-12-01 |
+| --- | --- | --- |
+| Meter | log **events** written | **GB ingested** + **GB-month stored** |
+| Paid allowance | 20,000,000 events / month | 50 GB ingestion, 10 GB-month storage |
+| Overage | $0.60 per million events | $0.25 per GB, $0.10 per GB-month |
+
+**The change that matters is the pooling, not the rate.** One account-level
+allowance is now shared by Workers Logs, Workers Traces, Cloudflare Traces,
+Containers logs, R2 Data Access Logs, AI Gateway logs and Issues. Traces used to
+be free; they now eat the same 50 GB as the logs you actually read.
+
+### The canonical block
+
+```jsonc
+"observability": {
+  "enabled": true,
+  "logs": {
+    "enabled": true,
+    "invocation_logs": false,
+    "head_sampling_rate": 1
+  },
+  "traces": { "enabled": false }
+}
+```
+
+Three knobs, and the reasoning behind each, because every one of them is easy to
+set the wrong way for a sensible-sounding reason:
+
+- **`invocation_logs: false` is the free win.** Cloudflare writes one event per
+  request on top of whatever your code logs. Measured 2026-11-11: **6,671,621**
+  requests/month on this account, so that is 6,671,621 events nobody asked for.
+  Turning it off removes **no** `console.log` or `console.error` output — those
+  still land in Workers Logs and the Query Builder still finds them.
+- **`head_sampling_rate` stays `1`.** This is the knob agents reach for first and
+  it is the wrong one. Sampling is *head-based*: it discards whole requests,
+  errors included. Set it to 0.1 and nine out of ten failures leave no trace at
+  all, which is precisely the case you turned logging on for. Once invocation
+  logs are off, volume is only what the code deliberately writes, so 100% is
+  affordable. Lower it only for a Worker whose own logging is genuinely chatty
+  and whose failures you do not care about.
+- **`traces: { enabled: false }`.** Traces are per-span, and a span carries more
+  bytes than a log line. Turn them on for the hours you are debugging one
+  Worker, then turn them back off. `wrangler tail` covers live development and
+  costs nothing.
+
+`observability.issues` stays on where it is set. Issues records one *grouped*
+failure, not one event per request, and it is the signal for "error rates are
+high on X".
+
+### Measured state, 2026-11-11
+
+| Reading | Value |
+| --- | --- |
+| Deployed Workers on the account | **270** |
+| …with `invocation_logs` on | **166** |
+| …with `traces.enabled: true` | **48** (46 of them at 100% sampling) |
+| …with no `observability` key at all | **72** |
+| …with `observability.enabled: false` | **24** |
+| Requests, 2026-11-01 → 2026-11-11 | **2,446,261** |
+| Log events, trailing 24 h | **292,482** (≈ 8,774,460/month) |
+
+8,774,460 events a month is inside the old 20,000,000 allowance, which is why
+invoice IN-79888512 shows Observability at **$0.00**. Do not read that zero as
+headroom under the new meter — it is a statement about a threshold that is being
+replaced, which is the same mistake the `Images Stream Bundle Basic` correction
+above warns about.
+
+**A `wrangler.jsonc` with no `observability` key is not "off".** Cloudflare
+defaults `enabled` to `true` for new Workers, so 72 of those 270 are logging at
+100% with invocation logs, by a default nobody on this machine chose. Write the
+block explicitly — "never conclude anything from an absence" applies to billing
+too.
+
+### Changing it on a Worker that is already deployed
+
+A `wrangler.jsonc` edit only takes effect on the **next deploy**, and most of
+these Workers do not redeploy often. The deployed setting is what bills, so a
+cost fix has to change both. The deployed one:
+
+```
+PATCH /accounts/{account_id}/workers/scripts/{name}/settings
+```
+
+It needs `multipart/form-data` with a `settings` part — a JSON body is refused
+with `415 Content-Type must be one of: multipart/form-data`. Send the whole
+settings object you just read back, with `observability` replaced; a partial
+object drops the fields you left out.
+
+### The one number here that is not measured
+
+**Trace byte volume.** The traces dataset is not queryable through the Workers
+Observability telemetry API yet, and no GB meter exists on the account until
+2026-12-01. Cloudflare's own projection tool put the account at roughly double
+its current bill, which is consistent with 46 Workers tracing 100% of 6,671,621
+monthly requests — but that is Cloudflare's projection plus arithmetic, not a
+reading. Re-measure in **Manage Account → Billing → Billable Usage** once the
+meter starts, and replace this paragraph with the real figure.
+
+### Changing this across many repos without spending a build
+
+Measured 2026-11-12, after opening 24 ordinary pull requests cost **48 Actions
+workflow runs, 17 check runs and 5 Workers Builds — one of which ran a full
+`pnpm run deploy` to production.** Do not open a PR per repo for a config-only
+change on this account. Three facts make that expensive, and only the third is
+documented by Cloudflare:
+
+**1. A Workers Builds preview trigger deploys to production.** The default
+"Deploy non-production branches" trigger is `branch_includes: ["*"]`,
+`branch_excludes: ["main"]` with the deploy command `pnpm run deploy` and **no
+`--env`**. So any branch you push builds *and deploys over the production
+Worker*. Verified on `core-geek`: build `dfd3d225`, branch
+`chore/observability-cost-2026-12-01`, `build_outcome: success`.
+
+**2. `agents-sync` turns one push into two.** It runs on pull requests and
+commits the refreshed briefings back to the PR branch as `github-actions[bot]`.
+That bot commit is a second push, which fires a second build. One PR, one
+`agents-sync` run, one bot commit, and a production deploy nobody asked for.
+
+**3. `[skip ci]` works on Workers Builds, and it is not in their docs.** Only
+the Pages page documents the prefixes — `[CI Skip]`, `[CI-Skip]`, `[Skip CI]`,
+`[Skip-CI]`, `[CF-Pages-Skip]`, case-insensitive, **as a prefix**. Measured on
+Workers Builds: a commit whose message starts `[skip ci]` produces a build
+record with `build_outcome: "skipped"`, `initializing_on: null`,
+`running_on: null`, and `stopped_on` in the same millisecond as `created_on`.
+Zero build minutes, no deploy. `[skip ci]` also contains GitHub's own marker,
+so one prefix covers Actions too — verified on `core-spotify`, which has both:
+50 workflow runs before the commit and 50 after, zero for that commit.
+
+So a fleet-wide config change is: **one `[skip ci]` commit straight to the
+default branch per repo, then the Cloudflare API for the deployed setting.** No
+PR, no branch, no build. A branch-protected repo refuses the direct push
+(`3 of 3 required status checks are expected`) and needs its own PR.
+
+### Use `/script-settings`, not `/settings`
+
+Both endpoints carry `observability`, and the difference costs an hour:
+
+```
+PATCH /accounts/{account_id}/workers/scripts/{name}/script-settings    <-- use this
+PATCH /accounts/{account_id}/workers/scripts/{name}/settings
+```
+
+`/script-settings` holds only `logpush`, `tags`, `tail_consumers` and
+`observability`. It takes a plain JSON body and touches nothing else.
+
+`/settings` also carries `bindings`, and **it re-validates every binding on
+write**. Echoing back the object you just read therefore fails on any binding
+that no longer resolves — measured across 40 Workers on 2026-11-12: a missing
+Secret Store secret, a deleted Vectorize index, and a Durable Object needing a
+`deleted` / `renamed` / `transferred` tombstone. It also rejects `persist`,
+which it returns on read but will not accept on write, with code 10202
+`Invalid settings`. And it needs `multipart/form-data` with a `settings` part;
+a JSON body returns `415`.
+
+Two more things that shape a sweep like this:
+
+- **Verify against a snapshot, not against the write's own response.** A read
+  issued immediately after a successful PATCH returned `bindings: []` for a
+  Worker that still had all 39. Reading it again showed 39. A fleet-wide diff
+  against the pre-change snapshot is what proves nothing was lost — it did, for
+  all 270 Workers.
+- **The GitHub REST limit is 5,000 per hour and this fanout will hit it.** A
+  tree-API commit costs about 8 calls per repo; the Contents API costs 2 for a
+  single-file change. 192 repos at 8 ran the account to `remaining: 0` mid-run.
+  Cache default branches, use the Contents API for one-file edits, and on a 403
+  read `/rate_limit` and sleep until the real `reset` rather than backing off a
+  guessed interval.
 ## Pre-flight checklist — answer these before writing the code
 
 Five questions. Any "no" is a design change, not a TODO.
