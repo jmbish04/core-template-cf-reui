@@ -610,6 +610,7 @@ that maps them onto this stack, so read that block before the upstream text.
 | `react-best-practices` | how island code is written: no request waterfalls, small bundles (import by path, `client:visible`/`client:idle` before `client:load`), no wasted re-renders | components, layout, theme — and its Next.js/RSC rules, which are translated to Astro + Worker in its overrides |
 | `mobile-design` | the phone surface's reasoning: thumb zone, 44pt / 48dp targets, loading / error-with-retry / offline on every screen; and the whole job for a native RN / Flutter / SwiftUI app | palette, type and shell on web — ReUI tokens win; and its "ask the platform first" step, which does not apply to web work |
 | `kill-ai-slop` | the machine-default look and copy: indigo→violet gradients, glows, emoji, decorative pills, "not just X — it's Y". 35 tells, a read-only scanner (`node scripts/scan.mjs <root>`), triage, then fix | ReUI components and blocks (always `--exclude=.claude/,components/ui,components/reui,components/blocks`), status `Badge`s, the dark theme and the theme's fonts — its overrides say which tells yield |
+| `trueline` | proof: a slop score from 0 to 100 of the rendered page, before and after a fix, per client | the design itself — a signal that ReUI causes is waived, never "fixed"; its output stays out of the repo |
 
 The order on any UI change: Better Design (what and why) → ReUI (which blocks) →
 `react-best-practices` (the island code) → `mobile-design` + `mobile-native` (the
@@ -1263,7 +1264,7 @@ device, what is it for, and how did it get here?
 | `/design.md` | all of it as 1 file, for an agent. Like `llms.txt` |
 
 **The content is in Colby Maestro. The app holds only the shell.** Copy the shell from
-`jmbish04/core-template-cf-reui` (PR 11): `components/design/`, `pages/design/`,
+`jmbish04/core-template-cf-reui` (PR 11, 12): `components/design/`, `components/eldoraui/`, `pages/design/`,
 `api/routes/design.ts` and the files named in "Show it with Agentation". Never write a page
 goal or a change log into the app's repo.
 
