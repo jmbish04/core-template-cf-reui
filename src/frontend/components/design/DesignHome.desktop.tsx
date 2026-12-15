@@ -14,7 +14,8 @@ import {
 import { useDesign } from "@/components/design/use-design";
 import { Frame, FramePanel } from "@/components/reui/frame";
 
-const WIDTH = { desktop: "flex-[16]", tablet: "flex-[13.3]", mobile: "flex-[4.75]" };
+// The shares are the shapes of the 3 devices, so all 3 stand equally tall.
+const WIDTH = { desktop: "flex-[16.4]", tablet: "flex-[13.1]", mobile: "flex-[4.95]" };
 
 export default function DesignHomeDesktop() {
   const load = useDesign<Portal>("");
