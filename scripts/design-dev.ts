@@ -8,7 +8,8 @@ import type { Plugin } from "vite";
 import { execFileSync } from "node:child_process";
 import { Readable } from "node:stream";
 
-import { designUpstream, MAESTRO } from "../src/shared/design-proxy";
+import { designUpstream, labelNote, MAESTRO } from "../src/shared/design-proxy";
+import { DEVICE_COOKIE, resolveDeviceSurface } from "../src/shared/device";
 
 export function designDev(project: string): Plugin {
   let key: string | undefined;
@@ -29,6 +30,10 @@ export function designDev(project: string): Plugin {
         const method = req.method ?? "GET";
         const path = designUpstream(project, method, url, req.headers["sec-fetch-site"] as string);
         if (!path) return fail(403, "Not allowed through the app");
+        const { surface } = resolveDeviceSurface({
+          userAgent: req.headers["user-agent"],
+          cookie: req.headers.cookie?.match(new RegExp(`(?:^|; )${DEVICE_COOKIE}=([^;]*)`))?.[1],
+        });
         const gone = new AbortController();
         res.on("close", () => gone.abort());
         try {
@@ -45,7 +50,12 @@ export function designDev(project: string): Plugin {
             body:
               method === "GET"
                 ? undefined
-                : await new Response(Readable.toWeb(req) as ReadableStream).text(),
+                : labelNote(
+                    path,
+                    method,
+                    await new Response(Readable.toWeb(req) as ReadableStream).text(),
+                    surface,
+                  ),
             signal: gone.signal,
           });
           res.statusCode = upstream.status;

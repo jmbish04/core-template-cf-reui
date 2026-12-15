@@ -7,10 +7,12 @@
  * (scripts/design-dev.ts), because a local Worker cannot read the Secret Store.
  */
 import { Hono } from "hono";
+import { getCookie } from "hono/cookie";
 
 import type { AppBindings } from "../index";
 
-import { designUpstream, MAESTRO } from "../../../shared/design-proxy";
+import { designUpstream, labelNote, MAESTRO } from "../../../shared/design-proxy";
+import { DEVICE_COOKIE, resolveDeviceSurface } from "../../../shared/device";
 import { getWorkerApiKey } from "../../utils/secrets";
 import { authMiddleware } from "../middleware/auth";
 
@@ -26,6 +28,11 @@ designRouter.all("/*", async (c) => {
   const key = await getWorkerApiKey(c.env);
   if (!key) return c.json({ error: "Maestro is not reachable: the credential is not bound" }, 503);
 
+  const { surface } = resolveDeviceSurface({
+    userAgent: c.req.header("User-Agent"),
+    cookie: getCookie(c, DEVICE_COOKIE),
+  });
+
   try {
     const upstream = await fetch(MAESTRO + path, {
       method: c.req.method,
@@ -34,7 +41,10 @@ designRouter.all("/*", async (c) => {
         Accept: c.req.header("Accept") ?? "application/json",
         ...(c.req.header("Content-Type") && { "Content-Type": c.req.header("Content-Type")! }),
       },
-      body: c.req.method === "GET" ? undefined : await c.req.text(),
+      body:
+        c.req.method === "GET"
+          ? undefined
+          : labelNote(path, c.req.method, await c.req.text(), surface),
       signal: c.req.raw.signal,
     });
     return new Response(upstream.body, {

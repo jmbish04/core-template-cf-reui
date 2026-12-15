@@ -2,7 +2,7 @@
 /** What may pass from this app to Colby Maestro. Break one rule in design-proxy.ts and a case fails. */
 import assert from "node:assert/strict";
 
-import { designUpstream } from "../src/shared/design-proxy.ts";
+import { designUpstream, labelNote } from "../src/shared/design-proxy.ts";
 
 const go = (method, url, site) => designUpstream("my-app", method, url, site);
 
@@ -36,4 +36,19 @@ assert.equal(
 );
 assert.equal(go("GET", "/api/design/%2e%2e%2fissues"), null, "nor an encoded dot-dot");
 assert.equal(go("GET", "/api/design/%E0%A4%A"), null, "a broken escape is refused, not thrown");
+
+const posted = go("POST", "/api/design/agentation/sessions/s1/annotations", "same-origin");
+const note = JSON.parse(labelNote(posted, "POST", '{"id":"1","comment":"x"}', "tablet"));
+assert.deepEqual(note, { id: "1", comment: "x", client: "tablet" }, "a note names its layout");
+const opened = go("POST", "/api/design/agentation/sessions", "same-origin");
+assert.equal(
+  labelNote(opened, "POST", '{"url":"u"}', "tablet"),
+  '{"url":"u"}',
+  "a session does not",
+);
+assert.equal(
+  labelNote(posted, "POST", "{", "tablet"),
+  "{",
+  "a broken body passes for Maestro to refuse",
+);
 console.log("selfcheck-design-proxy: all cases passed");

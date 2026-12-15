@@ -31,3 +31,16 @@ export function designUpstream(
     search
   );
 }
+
+/**
+ * Names the layout a new note is on. The toolbar sends the page's URL, which is the same for all 3
+ * layouts, so without this the agent cannot tell which of the 3 files the note is about.
+ */
+export function labelNote(path: string, method: string, body: string, client: string): string {
+  if (method !== "POST" || !path.endsWith("/annotations")) return body;
+  try {
+    return JSON.stringify({ ...JSON.parse(body), client });
+  } catch {
+    return body; // Maestro answers 400 and says why.
+  }
+}
