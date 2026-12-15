@@ -134,6 +134,7 @@ blocks 2026-09-26. Authority: the ReUI Astro React design system
   (`/api/design/{project}`); this app holds only the shell and a signed-in proxy. The project
   key is `WORKER_NAME`; set the `MAESTRO_PROJECT` var when Maestro uses another key. Record a
   page and its changes in Maestro, never in this repo.
+  `pnpm design:shots <slug> <url> <issue>` takes the 3 screenshots and sends them. Look at them.
 - **Agentation** runs in `astro dev` only. Its notes go to Maestro; read them with
   `GET /api/design/{project}/notes?status=pending&wait=25`.
 
