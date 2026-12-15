@@ -104,6 +104,27 @@ fetch() {                              # fetch <path-in-source-repo> -> stdout
   esac
 }
 
+# ---------------------------------------------------------------- change probe
+# One request for the source ref's head commit SHA. The sync's per-file fan-out (5-8
+# briefings + 3-6 scripts = 8-14 requests) runs only when this SHA has moved since the
+# last sync, so an unchanged colby-ecosystem costs ONE request instead of 8-14.
+#
+# NOT a conditional (If-None-Match) request. A 304 does NOT cost zero primary quota on
+# this API — measured 2026-11-18, a 304 decremented x-ratelimit-remaining exactly like a
+# 200. So the gate compares the SHA the probe returns against the stored one; the probe
+# itself is the one request we pay, unconditionally.
+remote_head_sha() {                    # -> the 40-char head SHA of SOURCE_REPO@SOURCE_REF
+  if [ "$FETCH_WITH" = curl ]; then
+    curl -sSL --fail-with-body \
+      -H "Authorization: Bearer ${GH_TOKEN}" \
+      -H "Accept: application/vnd.github.sha" \
+      -H "X-GitHub-Api-Version: 2022-11-28" \
+      "https://api.github.com/repos/${SOURCE_REPO}/commits/${SOURCE_REF}"
+  else
+    gh api "repos/${SOURCE_REPO}/commits/${SOURCE_REF}" --jq '.sha'
+  fi
+}
+
 # ---------------------------------------------------------------- what this repo is
 # Evidence comes from the repo's own contents. Tracked files first: it is fast, and it
 # never mistakes a vendored dependency for the project's own stack.
@@ -134,33 +155,38 @@ select_file() {      # select_file <name> <reason>
 }
 
 detect() {
+  # Every grep here reads a here-string, never a pipe. `printf … | grep -q` lost a race
+  # under `set -o pipefail`: GNU grep exits at its first match, the still-writing printf
+  # dies of SIGPIPE, and the pipeline reports "no match". Measured 2026-11-11 on
+  # colby-maestro PR #472 ("line 157: printf: write error: Broken pipe"): consecutive runs
+  # on one tree deleted and re-added AGENTS-ai.md. scripts/test-pull-agents section 0b.
   local paths manifests f reason
   paths="$(repo_paths)"
   manifests="$(manifest_text)"
 
   for f in "${ALWAYS[@]}"; do select_file "$f" "always"; done
 
-  if reason="$(printf '%s\n' "$paths" | grep -m1 -E '(^|/)(wrangler\.(jsonc|toml|json)|\.dev\.vars)$' || true)"; [ -n "$reason" ]; then
+  if reason="$(grep -m1 -E '(^|/)(wrangler\.(jsonc|toml|json)|\.dev\.vars)$' <<< "$paths" || true)"; [ -n "$reason" ]; then
     select_file AGENTS-cloudflare-workers.md "$reason"
   fi
-  if reason="$(printf '%s\n' "$paths" | grep -m1 -E '(^|/)(astro|next|vite|svelte|nuxt)\.config\.[cm]?[jt]s$|(^|/)tailwind\.config\.|(^|/)components\.json$|\.(tsx|jsx|astro|svelte|vue)$' || true)"; [ -n "$reason" ]; then
+  if reason="$(grep -m1 -E '(^|/)(astro|next|vite|svelte|nuxt)\.config\.[cm]?[jt]s$|(^|/)tailwind\.config\.|(^|/)components\.json$|\.(tsx|jsx|astro|svelte|vue)$' <<< "$paths" || true)"; [ -n "$reason" ]; then
     select_file AGENTS-frontend.md "$reason"
   fi
-  if reason="$(printf '%s\n' "$paths" | grep -m1 -E '(^|/)(pyproject\.toml|setup\.py|requirements[^/]*\.txt)$|\.py$' || true)"; [ -n "$reason" ]; then
+  if reason="$(grep -m1 -E '(^|/)(pyproject\.toml|setup\.py|requirements[^/]*\.txt)$|\.py$' <<< "$paths" || true)"; [ -n "$reason" ]; then
     select_file AGENTS-python.md "$reason"
   fi
-  if reason="$(printf '%s\n' "$paths" | grep -m1 -iE '(^|/)mcp([-_/.]|$)|mcp-server' || true)"; [ -n "$reason" ]; then
+  if reason="$(grep -m1 -iE '(^|/)mcp([-_/.]|$)|mcp-server' <<< "$paths" || true)"; [ -n "$reason" ]; then
     select_file AGENTS-mcp.md "$reason"
-  elif printf '%s' "$manifests" | grep -qi 'modelcontextprotocol'; then
+  elif grep -qi 'modelcontextprotocol' <<< "$manifests"; then
     select_file AGENTS-mcp.md "modelcontextprotocol in a manifest"
   fi
-  if printf '%s' "$manifests" | grep -qE '@anthropic-ai|"openai"|"@ai-sdk|"ai":|anthropic|workers-ai|"ai"[[:space:]]*:[[:space:]]*\{'; then
+  if grep -qE '@anthropic-ai|"openai"|"@ai-sdk|"ai":|anthropic|workers-ai|"ai"[[:space:]]*:[[:space:]]*\{' <<< "$manifests"; then
     select_file AGENTS-ai.md "an AI SDK or Workers AI binding in a manifest"
   fi
-  if reason="$(printf '%s\n' "$paths" | grep -m1 -E '\.plist$|Launch(Agents|Daemons)' || true)"; [ -n "$reason" ]; then
+  if reason="$(grep -m1 -E '\.plist$|Launch(Agents|Daemons)' <<< "$paths" || true)"; [ -n "$reason" ]; then
     select_file AGENTS-macos.md "$reason"
   fi
-  if reason="$(printf '%s\n' "$paths" | grep -m1 -i 'proxmox' || true)"; [ -n "$reason" ]; then
+  if reason="$(grep -m1 -i 'proxmox' <<< "$paths" || true)"; [ -n "$reason" ]; then
     select_file AGENTS-proxmox.md "$reason"
   fi
 
@@ -277,8 +303,8 @@ scripts_for_repo() {              # -> one script name per line
 # stderr. Measured 2026-09-28: a `kept ... not one of ours` warning landed in
 # .agents/ecosystem/MANAGED as if it were a path, which both hid the warning from the
 # human and would have made the workflow `git add` a sentence.
-sync_scripts() {                  # sync_scripts <force> -> writes MANAGED-able paths to stdout
-  local force="$1" name dest tmp
+sync_scripts() {                  # sync_scripts <force> <changed> -> MANAGED-able paths to stdout
+  local force="$1" changed="${2:-1}" name dest tmp
   mkdir -p "$SCRIPTS_DIR"
   while IFS= read -r name; do
     [ -n "$name" ] || continue
@@ -286,6 +312,12 @@ sync_scripts() {                  # sync_scripts <force> -> writes MANAGED-able 
     if [ -e "$dest" ] && [ "$force" != "1" ] && ! grep -qF "$MANAGED_BANNER" "$dest"; then
       note "kept $dest — it is not one of ours. Re-run with --force-scripts to replace it." >&2
       continue
+    fi
+    # Reuse one of ours already on disk when the source has not moved; still list it so
+    # MANAGED stays complete. --force-scripts always re-fetches. A missing script falls
+    # through to the fetch below regardless of the gate.
+    if [ "$force" != "1" ] && [ "$changed" = "0" ] && [ -e "$dest" ] && grep -qF "$MANAGED_BANNER" "$dest"; then
+      printf '%s\n' "$dest"; continue
     fi
     tmp="$(mktemp)"
     fetch "templates/$SCRIPTS_DIR/$name" > "$tmp"
@@ -340,20 +372,40 @@ cmd_sync() {
     cat "$blockfile"; rm -f "$blockfile"; return 0
   fi
 
+  # The change gate. One head-SHA probe decides whether the per-file DOWNLOADS below run.
+  # When the source has not moved since this repo last synced, a briefing or script already
+  # on disk is reused instead of re-fetched, so an unchanged colby-ecosystem costs ONE
+  # request (this probe) instead of 8-14. Only network fetches are gated — the prune, the
+  # MANAGED manifest, the package.json-wiring warning and the AGENTS.md block all still run
+  # every time, so nothing is skipped except downloads that would return identical bytes.
+  #
+  # It fails OPEN: an empty probe (network, rate limit, an unknown ref) leaves
+  # source_changed=1, so every file is fetched exactly as before. A missing file is fetched
+  # regardless of the gate, so the gate can never leave a needed file absent.
+  local sha_file="$DEST_REL/.synced-sha" head_sha prev_sha="" source_changed=1
+  [ -f "$sha_file" ] && prev_sha="$(cat "$sha_file" 2>/dev/null || true)"
+  head_sha="$(remote_head_sha 2>/dev/null || true)"
+  [ -n "$head_sha" ] && [ "$head_sha" = "$prev_sha" ] && source_changed=0
+
   # Fetch into a staging directory first. `fetch f > dest` truncates dest BEFORE the
   # fetch can fail, so a token that cannot read the source used to leave a zero-byte
   # AGENTS.md behind — present, empty, and indistinguishable from a real one. Measured
   # 2026-09-28: a 51KB briefing became 0 bytes on the first failed call.
+  mkdir -p "$DEST_REL"
   local stage; stage="$(mktemp -d)"
-  local f n=0
+  local f n=0 fetched=0
   for f in $files; do
+    n=$((n + 1))
+    # Reuse a briefing already on disk when the source has not moved; always fetch a
+    # missing one. Staging preserves the atomic-write guarantee for the files we fetch.
+    if [ "$source_changed" = 0 ] && [ -f "$DEST_REL/$f" ]; then
+      continue
+    fi
     fetch "$f" > "$stage/$f"
     [ -s "$stage/$f" ] || die "fetched $f but it is empty — refusing to write a half-synced tree"
-    n=$((n + 1))
+    fetched=$((fetched + 1))
   done
-
-  mkdir -p "$DEST_REL"
-  for f in $files; do mv "$stage/$f" "$DEST_REL/$f"; done
+  for f in $files; do [ -f "$stage/$f" ] && mv "$stage/$f" "$DEST_REL/$f"; done
   rm -rf "$stage"
 
   # Prune what this repo no longer needs. A stale chapter is not harmless: the whole
@@ -376,7 +428,7 @@ cmd_sync() {
 
   # The scripts, and the manifest of everything this run owns. The workflow adds exactly
   # these paths: `git add -A scripts` would sweep in whatever else the repo keeps there.
-  local managed; managed="$(sync_scripts "$FORCE_SCRIPTS")"
+  local managed; managed="$(sync_scripts "$FORCE_SCRIPTS" "$source_changed")"
   {
     printf '%s\n' "$DEST_REL" "AGENTS.md"
     printf '%s\n' "$managed"
@@ -386,8 +438,12 @@ cmd_sync() {
     [ -e "$_p" ] && printf '%s\n' "$_p"
   done > "$DEST_REL/MANAGED"
 
+  # Record the SHA just synced, so the next run's gate can compare against it. .agents/ is
+  # committed by the workflow (git add -A -f .agents), so CI's next run reads this back.
+  [ -n "$head_sha" ] && printf '%s\n' "$head_sha" > "$sha_file"
+
   write_block "$blockfile"; rm -f "$blockfile"
-  note "pulled $n briefing(s) into $DEST_REL$(printf '%s' "$managed" | awk 'NF' | wc -l | awk '{printf ", %s script(s) into scripts/", $1}')"
+  note "synced $DEST_REL: $fetched briefing(s) fetched, $((n - fetched)) reused$(printf '%s' "$managed" | awk 'NF' | wc -l | awk '{printf "; %s script(s)", $1}')"
 }
 
 cmd_install_hooks() {

@@ -26,13 +26,13 @@ Read this file, then load every topic file whose condition is true. Load them
 |---|---|
 | **Any Cloudflare infrastructure** — a Worker or Pages project, any binding, deploy, CI/CD, wrangler, `wrangler.jsonc`, build failure, or **D1 / KV / R2 / Durable Objects / Vectorize / Workers AI** | **`~/AGENTS-cloudflare-workers.md`** — and read its **"Strict billing & resource allocation constraints"** section BEFORE designing anything that stores, embeds, or infers. Those are hard requirements. Measured on invoice IN-79888512: 99.5% of usage-based spend is **Workers AI neurons ($7.37)** and **D1 storage ($3.00)** — optimise those two; everything else on the account bills $0.00 and the rules are about keeping it there. |
 | **An MCP server** — building one, adding tools, its auth, its icon, its tool UIs | **`~/AGENTS-mcp.md`** (tool surface, code mode) **and** **`~/AGENTS-cloudflare-workers.md`** ("MCP servers") |
-| **Any user interface** — a page, a component, a dashboard, an app shell, a passcode/login screen, or picking any **ReUI block / design-system** decision | **`~/AGENTS-frontend.md`** — it points at the **ReUI Astro React design system** (<https://claude.ai/artifact/74kf88M44NMA7Xh769vJge>), which is the authority for tokens, the shell contract, responsive strategy, chart rules and the repo-root `AGENTS.md`. It also carries the **ask-once retrofit protocol** for a repo that has not adopted it. |
+| **Any user interface** — a page, a component, a dashboard, an app shell, a passcode/login screen, **a Mermaid diagram that someone will look at in a browser**, or picking any **ReUI block / design-system** decision | **`~/AGENTS-frontend.md`** — it points at the **ReUI Astro React design system** (<https://claude.ai/artifact/74kf88M44NMA7Xh769vJge>), which is the authority for tokens, the shell contract, responsive strategy, chart rules and the repo-root `AGENTS.md`. It also carries the **ask-once retrofit protocol** for a repo that has not adopted it, and the rule that diagrams render through **Pele**, never `mermaid.js`. |
 | **Any AI or LLM call**, in any language or runtime, including a one-off script | **`~/AGENTS-ai.md`** |
-| **GitHub** — a PR, review, merge, Actions secret, or any `.github/workflows/*` file (those push over **SSH**) | **`~/AGENTS-github.md`** |
+| **GitHub or CI** — a PR, review, merge, Actions secret, any `.github/workflows/*` file (those push over **SSH**), or **any CI pipeline: new CI runs on Woodpecker** (`.woodpecker/*.yaml`) | **`~/AGENTS-github.md`** |
 | **Task tracking, proposals, or several agents on one problem** — claiming work, worklogs, rooms, filing a lesson learned | **`~/AGENTS-maestro.md`** |
 | **Python** — a script, a CLI, a FastAPI service, anything with a venv | **`~/AGENTS-python.md`** |
 | **This Mac itself** — a LaunchAgent, a background service, LAN connectivity | **`~/AGENTS-macos.md`** |
-| **The Proxmox hypervisor** — a guest's config or notes, the Proxmox API, a certificate on the node, cron on the host, or getting into a guest you cannot log into | **`~/AGENTS-proxmox.md`** |
+| **The Proxmox hypervisor** — **creating an LXC or a VM, or choosing where its disk lives**, a guest's config or notes, the Proxmox API, a certificate on the node, cron on the host, or getting into a guest you cannot log into | **`~/AGENTS-proxmox.md`** — read its **"Storage — never put a guest on the system SSD"** section BEFORE you create a guest or pass a `--storage`. The system disk is a 232.9 GB NVMe at 91.09% full; guest data belongs on `vg_sdc`. |
 
 A Worker with a UI is both: load the Cloudflare file *and* the frontend file. An
 AI-powered Worker is both. "Both" is the normal case — err toward loading.
@@ -129,6 +129,18 @@ and, for anything that calls a model, **`~/AGENTS-ai.md`**.
      HEAD unchanged, peer's files byte-identical. Caveat: `write-tree` snapshots
      the INDEX, so this is only safe while the peer's work is UNSTAGED — if they
      have staged changes, it captures them into your commit.
+8. **Change an agent rule in `jmbish04/colby-ecosystem` on GitHub, never in the home copy.**
+   `~/AGENTS.md`, every `~/AGENTS-*.md` and `~/.claude/CLAUDE.md` are installed copies.
+   GitHub `main` is the only source. `scripts/sync-mac` runs every ten minutes, and when
+   `main` changes a file it overwrites the home copy of that file. A local-only edit is
+   then gone from the live rules; what it said is in `~/.colby-ecosystem-client/backups/`.
+   Until then it applies on one Mac, and no cloud session, CI runner or other repo sees it.
+
+   Edit the block in a worktree off `origin/main`, render it, open a PR ("End of
+   session" carries the loop). The home copy updates itself after the merge. Do not copy
+   it into `$HOME` by hand, and do not use `sync-agents push` to publish a home edit:
+   it copies the rendered file and not the block, so the generator gate fails. A rule
+   is not in force until its PR is merged, so say "PR open", not "done". Justin, 2026-11-30.
 
 ## Strict Component Libraries & Data Input Standards (Zero Tailwind Slop & Zero CSV)
 
@@ -161,6 +173,84 @@ and, for anything that calls a model, **`~/AGENTS-ai.md`**.
 
 ---
 
+# Every app ships its own icon. No exceptions, and never ask
+
+**An app with no icon is unfinished.** Web app, TUI, CLI, desktop app, mobile
+app, MCP server, a Python tool with a window: if a person ever sees it in a tab,
+a dock, a launcher, a client list or a terminal title, it carries a mark of its
+own before anyone calls it shippable. A browser tab showing Chrome's blank-page
+glyph is the tell. Justin runs dozens of these at once across dozens of tabs — an
+unmarked tab cannot be found, and it reads as abandoned. It is also just
+unprofessional, and it costs one command.
+
+Three parts, none of them optional:
+
+1. **It is an MVP launch requirement.** The icon ships in the same change that
+   makes the app runnable. Not a follow-up, not a TODO, not "once the design
+   settles".
+2. **Retrofit on sight.** Working in an app that has no icon or no favicon? Make
+   one now, in that session, whatever else you were sent in for. The one
+   exception is an app that already has real branding: use that, never a second
+   mark.
+3. **Never ask permission.** The answer is always yes. No "shall I add a
+   favicon?", no decision record, no flag. Do it, then say which mark you chose
+   and why — in the commit or the PR ("hard-hat: the app tracks roofing
+   contractor complaints"). The choice is a design decision, and a reviewer
+   should be able to disagree with it.
+
+**Custom to this app, every time.** Never initials, never a letter, never a stock
+placeholder, and never another project's `public/` copied in. The mark says what
+the app *does*: a budget guardian gets a shield, a job scout binoculars. Two
+letters on a square identify nothing and look the same across the fleet.
+
+## Making one
+
+**A web app or a Worker:** `node scripts/make-favicon.mjs --search "<words that
+describe it>"`, then `--icon <lucide-name>`. It writes the whole set —
+`favicon.svg`, `favicon.ico`, `favicon.png`, `icon-128.png`,
+`apple-touch-icon.png`, `logo.svg`, `og.png` — and derives the tile colour from
+the app's name, so two apps that both picked `database` still look different.
+Where each file must be wired, and how to verify it against the deployed URL:
+"Every Worker ships an icon" in `~/AGENTS-cloudflare-workers.md`. The canonical
+copy of the script is `site/scripts/make-favicon.mjs` in colby-ecosystem. It
+imports node builtins only, so copy it into a repo that lacks it rather than
+writing a second one.
+
+**When no stock pictogram fits, draw one.** If your own tools generate images,
+use them, then feed the result in with `--icon-file art/mark.svg`. `--icon-file`
+parses SVG, so a raster PNG is refused: for generated raster art, resize it
+yourself with `npx -y sharp-cli` and build the `.ico` with `npx -y png-to-ico` —
+the script prints those exact commands when its own raster step fails.
+
+**With no image tool of your own, route the generation through core-guardian**,
+like every other inference call on this machine: `POST /api/ai-router/run`, or
+`guardianWorkersAi` over the service binding from a Worker. Never a direct
+provider call, never an `ai` binding, and never a local Ollama call the budget
+cannot see. Read `~/AGENTS-ai.md` first — it owns the endpoint, the credential
+and the reason.
+
+**A TUI or a CLI has no favicon, and that is not an exemption.** It ships a small
+ASCII or ANSI mark in its banner or its `--help` header, plus the same `logo.svg`
+in its README so the repo, the docs page and any launcher entry carry it. A
+packaged desktop app also gets the platform bundle icon — `.icns` on macOS,
+`.ico` on Windows — built from that same `logo.svg`. One mark, every surface.
+
+---
+# Every new app gets the Exact question, once
+
+**When an app's stack is being chosen, ask whether to build it on Expo Exact** —
+`github.com/expo/exact`, the all-platform framework that runs one app on web,
+iOS, macOS, Android and Linux. This is a question, never an auto-apply: the UI
+is written in Contract, Exact's own language, from a checkout of a pre-1.0 repo
+that changes daily, so the answer is Justin's every time.
+
+**Load the `expo-exact` skill rather than asking from memory.** It carries what
+the repo actually says, the four conditions under which an existing app is worth
+asking about, and the gate that stops two agents asking the same question twice:
+the answer is appended to `docs/decisions/expo-exact.json` in the repo being
+worked in, and that file is read before the question is even considered.
+
+---
 # Every repo pulls its own right-sized copy of these briefings
 
 **The files above live in `$HOME`, which is exactly where a cloud session, a CI
@@ -217,9 +307,18 @@ from the template ran its own Drizzle migrations into it. A server-side search f
 uuid on 13 default branches.
 
 Two rules, because two different mistakes put a foreign uuid there: a known-foreign id
-is refused whatever the project is called, and any uuid-shaped id is refused while
-`package.json`'s `name` still matches `core-template*`. `--self-check` proves both can
-fail, then parses the repo's live `wrangler.jsonc` and says whether it did.
+is refused unless `package.json`'s `name` matches the `owner` recorded beside it, and
+any uuid-shaped id is refused while that name still matches `core-template*`.
+`--self-check` proves both can fail, then parses the repo's live `wrangler.jsonc` and
+says whether it did.
+
+**`owner` is not bookkeeping — without it the rule refuses the project it protects.**
+A denylist with no owner makes the one repo where the binding is correct the one repo
+the check can never pass. Measured 2026-11-13: core-guardian's `agents-sync` had failed
+on every branch since 2026-11-11, `main` included, on its own production database, and
+by then three other branches were red for a reason none of them had caused. A check
+that is always red is one nobody reads, so a genuinely foreign binding merges unnoticed
+behind it. Add `owner` with every new `FOREIGN` entry.
 
 **The sync does not edit `package.json`.** Deploy script names differ in every repo, and
 rewriting a repo's own manifest is a bigger power than refreshing a briefing. So the
@@ -250,6 +349,28 @@ is meant to retire.
 delimited managed block of pointers at the top. Everything outside that block is
 left byte-for-byte alone, so the effective briefing is **local `AGENTS.md` +
 colby-ecosystem's**, not one replacing the other.
+
+**A `CLAUDE.md` beside it hides all of that, and nothing on screen says so.** The
+`agents-md` built-in loads a project's `AGENTS.md` only when the project has no
+instruction file of its own, so one `CLAUDE.md`, `.claude/CLAUDE.md` or
+`CLAUDE.local.md` anywhere from the repo root down to the cwd leaves the whole
+project to the engine and the `AGENTS.md` beside it is never read. Measured
+2026-11-02: an untracked 2,604 B `CLAUDE.md` from an abandoned "Claude Memory"
+install hid **colby-ecosystem's own 85,773 B `AGENTS.md`** in its main checkout,
+while every worktree loaded it — which is exactly why nobody noticed. 3 of the 49
+repos under `/Volumes/Projects` were affected.
+
+**Keep both files by making one import the other:** a line reading `@AGENTS.md` in
+the `CLAUDE.md`, which is what `homebrew`, `lg_tv` and `firstmate` already do. A
+markdown link to `AGENTS.md` is not an import and does not count — that is the case
+`gstack` had. The SessionStart check reports a hidden briefing by name, and
+`scripts/briefing-audit` reports it on demand.
+
+**Ask the files, never the session.** Measured the same day: a session whose import
+had been removed, with the phrase demonstrably absent from its context, still
+answered `LOADED=CLAUDE.md, AGENTS.md`. A session's own list of its instruction
+files is not evidence about its own context, so anything auditing this greps for a
+string that exists only in the `AGENTS.md`.
 
 **These briefings are themselves generated — the rendered file is an artifact.**
 All 11 machine-wide targets, every `AGENTS*.md` above plus `~/.claude/CLAUDE.md`,
@@ -558,6 +679,40 @@ with a correct key. Always go through `utils/secrets.ts`.
 
 ---
 
+# Google Drive: one account creates, both accounts can open
+
+**Justin has two Google accounts: a personal Gmail account and a Workspace account.
+Both are his.** His Chrome windows are signed in to either one, so a Drive link must
+open in both. The addresses are in `~/.claude/CLAUDE.md`, "Google Drive accounts". They
+are not here on purpose: this file is copied into public repos.
+
+1. **Create everything in the personal account**, which has the storage (20 TiB). That
+   means folders, Docs, Sheets, Slides, Forms, PDFs, uploads, copies and exports.
+2. **Share it at once with the Workspace account as `writer`**, with
+   `sendNotificationEmail: false`. Share a folder once; what is inside inherits it.
+3. **Check both accounts on every file you touch**, not only the ones you made: read,
+   edited, moved or linked. Add the missing one before you give Justin the link.
+4. **Never widen past these two.** No "anyone with the link", no third person. A file
+   that neither account owns is another person's: report it, do not share it.
+
+In Claude Code on this Mac a hook does steps 2 and 3 after each Drive call and blocks a
+create in the wrong account. A report from it is work to finish, not a warning. It does
+not see Codex, a script or Worker that calls the Drive API, or the Finder folder. For
+those, run it by hand:
+
+```bash
+python3 /Volumes/Projects/colby-ecosystem/claude/hooks/drive_both_accounts.py share <id-or-url>...
+```
+
+In a cloud session, claude.ai or CI nothing does it for you. Use the Workspace
+connector: create with no `as_user`, or with the personal account. Then
+`get_file_permissions` and `share_file`. A connector signed in to the Workspace account
+may read and edit, never create. Code that creates Drive files does steps 1 and 2 itself.
+
+The Finder folder `~/Library/CloudStorage/GoogleDrive-*` is the **Workspace** account's
+Drive. Do not put new files there. `gws` and `rclone gdrive:` are the personal account.
+
+---
 # Sample code — `~/.colby-ecosystem/`
 
 Do not invent boilerplate. Copy it.
@@ -578,7 +733,7 @@ page per stack: Workers backend and frontend, Python, GAS) and `references/`
 Colby Maestro indexes it for `GET /api/reuse/search`. Prefer it when the session
 may not be on this Mac, and change shared code there, by PR.
 
-- `workers/` — `wrangler.jsonc` (full observability, **no `ai` binding**, Secret
+- `workers/` — `wrangler.jsonc` (logs on and traces off, **no `ai` binding**, Secret
   Store bindings, `run_worker_first`), `utils/secrets.ts`, `utils/ai.ts`,
   `devOps/tokens.mjs`, `devOps/fix-d1-migrations.mjs`, `.vscode/settings.json`
 - `python/utils/` — `secrets.py`, `ai.py`, `cf.py`
@@ -789,11 +944,50 @@ someone who already knows the right answer — `scanned src/ (654) · no
 And a scanner that is never invoked prints nothing at all, so something has to
 assert that the check ran: 41 repos vendored `ui-guard.mjs` and 10 ran it.
 
-Two mechanical causes worth keeping, because both are one character wide:
+Three mechanical causes worth keeping, because each is one character wide:
 `[ -d "$repo/.git" ]` skips a linked worktree, whose `.git` is a file — use `-e`,
-then dedupe by `git rev-parse --git-common-dir`. And a pipeline's `$?` is the
+then dedupe by `git rev-parse --git-common-dir`. A pipeline's `$?` is the
 *last* command's, so `cmd 2>&1 | head; echo $?` reports `head` succeeding while
-`cmd` failed.
+`cmd` failed. And in zsh — this machine's shell — `$ref:path` is not a path:
+
+```zsh
+git show $ref:AGENTS.md 2>/dev/null | grep -c issue_id   # WRONG: prints a clean 0
+spec="${ref}:AGENTS.md"; git show "$spec" | ...           # right
+```
+
+The `2>/dev/null` is in the wrong line on purpose: without it the same command
+still fails, but it says so, and the trap is only silent once the stderr is
+suppressed. That suppression is what makes it dangerous, so it belongs in the
+example of the thing that bit.
+
+`:A` is a parameter *modifier* (absolute path), so `$ref:AGENTS.md` expands to
+the absolute path of `HEAD` with `GENTS.md` appended and the show fails.
+Quoting the whole string does not stop it. Measured on this machine by sweeping
+`a`-`z` and `A`-`Z`, the modifier letters are
+**`a c e h l q r s t u A P Q`** — so `$ref:AGENTS.md`, `$ref:src/…`,
+`$ref:lib/…`, `$ref:templates/…`, `$ref:hooks/…` and `$ref:queries/…` all
+break, while `$ref:docs/…`, `$ref:package.json` and `$ref:backend/…` are fine,
+which is why it reads as intermittent rather than broken.
+
+**`echo` does catch it, and it is the cheapest probe.** Both the colon and the
+letter are consumed, so the result is two characters short and visibly wrong even
+for the letters whose own value does not change: `$ref:README.md` prints
+`HEADREADME.md`, not `HEAD:README.md`. Compare the expansion against the literal
+string you meant, rather than glancing at it — `HEADREADME.md` reads as
+plausible on its own.
+
+**The compound failure is the point, and it is this chapter eating its own
+tail.** That loop is normally written with `2>/dev/null` on the show, and then
+the suppressed stderr hides the failure while `grep` reports `0` for every ref.
+On 2026-11-13 an agent used exactly that loop to "verify" a finding it had taken
+from a working tree 19 commits behind `origin/main`, and the loop manufactured
+the confirmation: it reported a briefing rule missing from the repo and present
+only on one Mac. The true counts were 0 and 6, and the 0 was the command never
+running. It reached a decision record and two tasks for the operator before a
+peer session asked for the count *on `origin/main`*. Both rules above — "say
+which tree you measured, by ref" and "never suppress a fetch's stderr" — were in
+this file at the time, and the second one broke inside the check written to
+satisfy the first.
 
 ---
 
@@ -822,7 +1016,9 @@ column, a JSON payload, a queue message, a file format, a cache key.
 3. **A Mermaid ER diagram** that shows the new or changed tables **together with
    the existing tables they connect to**, with cardinality on every line. For a
    payload, add where each part of it is written: a new table or an existing
-   one, and how that table is structured.
+   one, and how that table is structured. Keep writing Mermaid; where that
+   diagram is put on a page, it renders through **Pele**, never `mermaid.js` —
+   "Mermaid renders through Pele" in `~/AGENTS-frontend.md`.
 
 **Four things follow from those, and each has been a real defect:**
 
@@ -963,7 +1159,8 @@ every backgrounded Bash command and, past the cutoff with no new output,
 reports it on your next Bash call and refuses to let the turn end. Each task
 blocks once; a task still producing output is never touched. The rest of this
 chapter is what to do when it fires. Details and the measured mechanism:
-`plugins/colby-maestro/README.md`.
+[`plugins/colby-maestro/README.md`](https://github.com/jmbish04/colby-maestro/blob/main/plugins/colby-maestro/README.md) in
+jmbish04/colby-maestro.
 
 A second guard sits in front of the problem rather than behind it: a PreToolUse
 lint rejects the command shapes that make a first-run error invisible — a
@@ -1357,17 +1554,48 @@ belong in the main session. Hand them to the control plane instead of spending
 context on them — file a `docs` proposal through the maestro MCP (below). Keep
 the task status and worklog current while it runs.
 
+**An agent on claude-farm-1 or claude-farm-2 starts through `assign`, and only through
+`assign`.** A hook refuses a direct `claude -p`, `codex exec`, `agy -p` or `pi -p` there.
+From this Mac: `assign <agy|codex|claude|ollama> --host claude-farm-1 --cwd <dir> --issue <id>
+-p "<task>"`. Leave the model and the reviewer out and core-guardian picks both. See and steer
+runs with `assign sessions`, `join`, `steer` and `stop`. The rest is the `claude-farm` skill.
+
 ## The colby-maestro MCP is the Worker connector — use it, every time
 
-**There is one colby-maestro MCP: the Worker's.** Every task, claim, worklog
+**There is one colby-maestro MCP: the Worker's.** Every issue, claim, worklog
 entry, plan, room, briefing and proposal goes through it. It is pre-approved (see
 "Standing authorizations") — no prompt, no asking first.
 
 | | |
 |---|---|
-| **MCP endpoint** | `https://colby-maestro.hacolby.workers.dev/mcp` |
+| **Read this first** | `https://maestro.hacolby.app/llms.txt` |
+| **MCP endpoint** | `https://maestro.hacolby.app/mcp` |
 | **Auth** | `Authorization: Bearer $(tokens show WORKER_API_KEY --value-only)` |
-| **OpenAPI** (the HTTP fallback) | `https://colby-maestro.hacolby.workers.dev/openapi.json` |
+| **OpenAPI** (the HTTP fallback) | `https://maestro.hacolby.app/openapi.json` |
+| **If on LAN or tunnel is down** | `http://192.168.1.61` (LXC 145 direct LAN API; the Cloudflare Worker `colby-maestro.hacolby.workers.dev` is **PAUSED / OFF** due to isolate memory & cost — never deploy to it or fall back to it) |
+
+**Prefer the tunnel, `https://maestro.hacolby.app` (with LAN `http://192.168.1.61` as fallback).**
+Colby Maestro is hosted locally on Proxmox LXC 145 (`192.168.1.61`), not on
+Cloudflare Workers (the Worker is paused/off because of cost and isolate memory
+limits). Use `https://maestro.hacolby.app` as the default endpoint, and use
+`http://192.168.1.61` directly when running on the LAN or if the tunnel is
+unreachable. Both serve `/mcp`, `/llms.txt`, `/openapi.json`, and `/api/*`
+under the same `WORKER_API_KEY` bearer.
+
+**`llms.txt` is the first read for any Maestro work, and it outranks this
+chapter.** It is short on purpose, it is served as a static asset so a plain GET
+with no credential reaches it, and it is generated beside the routes it
+describes — so when it and this file disagree, it is the newer one and it wins.
+This chapter has been wrong about Maestro twice in opposite directions, and both
+times the cost was work sent to the wrong place; a document that ships with the
+Worker cannot drift the way a briefing rendered on another machine can.
+
+**The `colby-maestro` plugin fetches it at every session start and injects it**,
+one GET per start, no credential. When the fetch fails it says so in the
+injected text, naming the URL and what happened, because a session that silently
+has no Maestro rules looks exactly like one that has them. If you see that line,
+read `/openapi.json` before calling anything and treat this chapter's API
+details as unverified.
 
 The MCP endpoint is the claude.ai connector, and it is the same connector in local
 Claude Code, cloud sessions, and Claude on iOS. The bearer token is the standard
@@ -1381,7 +1609,7 @@ Claude Code, cloud sessions, and Claude on iOS. The bearer token is the standard
 diagram and the 60 agent-facing paths grouped by job. Read it instead of
 rediscovering the catalog.
 
-Tasks, status, claims, worklogs, plans, artifacts and feedback are MCP calls.
+Issues, status, claims, worklogs, plans, artifacts and feedback are MCP calls.
 Measured 2026-11-01: `codemode.spec().info.title` answers `Colby Maestro API`
 with **314 paths**, the same count as the Worker's own `/openapi.json`.
 
@@ -1390,9 +1618,9 @@ with **314 paths**, the same count as the Worker's own `/openapi.json`.
 | `mcp__colby-maestro__*` (`search` / `execute`) | the Worker's `/mcp` — `~/.config/colby-mcp/servers.json` maps `colby-maestro` to `https://colby-maestro.hacolby.workers.dev/mcp` through `mcp-remote` | **everything an agent tracks** |
 | Plain HTTP, same paths + `Authorization: Bearer $(tokens show WORKER_API_KEY --value-only)` | the Worker | the one fallback, when no code-mode server answers `Colby Maestro API` |
 | `colby-maestro` CLI (`~/.local/bin/colby-maestro`) | the Worker's REST API (`DEFAULT_WORKER_BASE_URL` in `local_ai_orchestrator/shared/worker_api.py`) | the operator surface a human drives. Not an agent's tracking door |
-| `maestro-task` (the plugin's CLI) | the Worker's REST API, plus plugin-local state (`plugins/colby-maestro/lib/colby_maestro/http.py`) | plugin-local jobs with no Worker route: `upload-replay`, `ding classify`. Never status, worklog or linking |
+| `maestro-issue` (the plugin's CLI) | the Worker's REST API, plus plugin-local state (`plugins/colby-maestro/lib/colby_maestro/http.py` in jmbish04/colby-maestro) | plugin-local jobs with no Worker route: `upload-replay`, `ding classify`. Never status, worklog or linking |
 
-**To link a session to a task: name the task id in your next message.** The
+**To link a session to an issue: name the integer issue_id in your next message.** The
 plugin's prompt hook reads it and links it. With no plugin,
 `POST /api/agents/heartbeat` with `session_key` and `task_id` does the same.
 There is no `/bind` route among the 314 paths; linking is per-session plugin
@@ -1436,18 +1664,18 @@ different jobs and neither does the other's:
 
 | System | What it is | What it is NOT |
 |---|---|---|
-| **colby-maestro** — `colby-maestro.hacolby.workers.dev` | the **control plane**: tasks, claims, status, worklogs, plans, rooms, briefings, proposals | not a place to keep config or instruction files |
-| **colby-ecosystem** — `github.com/jmbish04/colby-ecosystem` | the **config store**: the machine-wide `AGENTS*.md` briefings, agent skills, templates, sample code, decision records | **not a task tracker.** Never record work, status, a claim or a worklog here, and never open an issue here in place of a maestro task |
+| **colby-maestro** — `colby-maestro.hacolby.workers.dev` | the **control plane**: issues, claims, status, worklogs, plans, rooms, briefings, proposals | not a place to keep config or instruction files |
+| **colby-ecosystem** — `github.com/jmbish04/colby-ecosystem` | the **config store**: the machine-wide `AGENTS*.md` briefings, agent skills, templates, sample code, decision records | **not an issue tracker.** Never record work, status, a claim or a worklog here, and never open an issue here in place of a maestro issue |
 
 Filing a PROPOSAL (see "End of session") does not break that rule: it creates a
-**maestro task whose `project_key` happens to be `colby-ecosystem`**. The tracking
+**maestro issue whose `project_key` happens to be `colby-ecosystem`**. The tracking
 lives in maestro; only the file the proposal wants changed lives in the repo.
 
 **One thing is still genuinely local.** `colby-maestro mcp-serve` can still run a
 FastMCP server on `127.0.0.1:4318`, and it is wired into no client on this
 machine — nothing in `~/.config/colby-mcp/servers.json` points at it. Start it
 only for the host-local operations the Worker's catalog does not carry
-(`orchestrator_*`, `cfg_*`, local model inventory). Never for a task, a status, a
+(`orchestrator_*`, `cfg_*`, local model inventory). Never for an issue, a status, a
 claim or a worklog.
 
 **Finding the connector — its name does not say "maestro".** In the desktop app
@@ -1463,18 +1691,32 @@ each code-mode server who it is with the `codemode.spec()` probe above;
 to connect — fall back to the same API over HTTP. Do not stop and do not ask
 Justin to fix it:
 
-    https://colby-maestro.hacolby.workers.dev/openapi.json
+    https://maestro.hacolby.app/openapi.json
 
 Call it with `Authorization: Bearer $(tokens show WORKER_API_KEY --value-only)`
-against `https://colby-maestro.hacolby.workers.dev`.
+against `https://maestro.hacolby.app` — or the Worker at
+`https://colby-maestro.hacolby.workers.dev` if the tunnel is down.
 
-**Three things `POST /api/tasks` refuses, whichever door you use:**
+**Four things `POST /api/issues` refuses, whichever door you use:**
 
-- no `task_type` or no `priority` — send both explicitly;
+- **a missing rating** — a create needs `task_type`, `priority`, `severity` and
+  `estimate`, all explicit. Priority (`p0` to `p4`) is how soon; severity (`s0` to
+  `s4`) is how bad it is if this is missing or broken, on any issue type. Severity
+  is stored, and required, once colby-maestro PR 578 is live;
+- **no estimate** — a create from an agent (MCP or `WORKER_API_KEY`) must carry
+  `estimate: { total_tokens: N }`, a whole number of chargeable tokens greater
+  than 0, plus optional `confidence` (`low` | `medium` | `high`). Only a person
+  in the console may leave it open (colby-maestro PR #506, 2026-11-17). Size the
+  work yourself; if you cannot, say so in the description and estimate the spike
+  that would. Never send a round placeholder: it is stored as an estimate and
+  read as measured.
 - **no plan heading** — new work must carry `plan_id` and at least one
   `section_ids` entry. Find the heading with `GET /api/plans?project_key=…`, then
   `GET /api/plans/{id}` for its `sections`. If the project has no plan, create one
-  (`POST /api/plans` with markdown) rather than leaving the work unrecorded.
+  (`POST /api/plans` with markdown) rather than leaving the work unrecorded. That
+  `plan_id` must point at a Maestro plan — never a GitHub URL. A plan written as a
+  repo markdown file, a gist or a PR and linked from the issue does not count;
+  create it in Maestro with `POST /api/plans`.
 - a `parent_task_id` the Worker has never seen — write parents first.
 
 "No maestro MCP in this session" is never a reason to leave work unrecorded — and
@@ -1493,20 +1735,50 @@ Two things to know rather than rediscover:
   content block and every line repeats the full `usage` of its request. Measured
   2026-10-14: 47 lines carrying usage held **18** distinct `requestId` values.
   Anything that sums lines over-reports by about 2.6x. The grain is the request.
-- **It is charged to whatever tasks are bound to the session**, several at once
-  if that is the truth. So binding a task is what makes its actual cost
+- **It is charged to whatever issues are bound to the session**, several at once
+  if that is the truth. So binding an issue is what makes its actual cost
   knowable — an unbound session's spend is recorded, but attributed to nothing.
+
+**Before you ask Justin to raise an issue's budget, check the attribution
+first.** Spend lands on whatever issue(s) the session is bound to, so a session
+bound to one catch-all issue charges every unrelated task to that one budget.
+When a budget is exhausted the usual cause is this misattribution, not a real
+overrun. So bind the session to the issue the work actually relates to, and
+rebind when the work shifts; then confirm the spend on the exhausted issue is
+work that belongs to it before asking for more. colby-maestro PR #184 (0.4.13)
+hardened this at write time — the hook re-checks every ~10 minutes that spend
+still points where the work does — but getting the binding right is still the
+session's job.
+
+**Budget is scoped to the issue, never the project.** Weigh the budget of the
+issue you are writing code for. If a wider view is genuinely needed, the ceiling
+is the **sprint** the issue sits in — never the project. Watching a project-wide
+budget is the old, wrong guidance.
+
+**Strict token registration is only for code bound for a PR.** Orchestration,
+high-level planning, side chats and troubleshooting do not need strict logging —
+hold the strict accounting for the sessions that actually produce a change.
 
 The raw rows land in `agent_token_usage` on the maestro Postgres; the budget
 ledger (`token_spend_entries`) is a separate, later layer. Design:
 `docs/superpowers/specs/2026-10-14-agent-token-telemetry-design.md` in the
 colby-maestro repo.
 
+**Sprints are the work package:** work only on issues in your assigned sprint, unless you record one of 4 reasons on the claim — `~/AGENTS-maestro.md` → "Sprints are the work package".
+
 **Full rules: `~/AGENTS-maestro.md`.**
 
 ---
 
 ---
+# Check `ecosystem-catalog` before building workflows, skills, or MCPs
+
+Before building a new workflow or adding a new MCP server or skill, query the
+`ecosystem-catalog` MCP (`search`, `get_schema`) to inspect existing upstream
+patterns and check `estimated_token_footprint`. Keep active MCPs and skills
+minimal to stay well under Antigravity's tool cap and keep Claude Code fast;
+prefer project-scoped or distilled custom skills (`< 500` tokens) over broad
+global plugins.
 # End of session — propose improvements upstream
 
 **Before you finish, ask whether the work you just did should change the shared
@@ -1520,12 +1792,12 @@ fits, not only at the very end.
    copy, a binding you added by hand, a patch you applied for the second time.
 3. **Did you build something the collection is missing?**
 4. **Did you touch a pre-existing MCP server with a fat tool surface?** If so,
-   offer the code-mode upgrade — measured savings, LOE, and an optional Orca task
-   force — per `~/AGENTS-mcp.md`. Ask once, with the proposals; never start the
-   audit unasked.
+   offer the code-mode upgrade — measured savings, LOE, and an optional dispatch
+   to the farm — per `~/AGENTS-mcp.md`. Ask once, with the proposals; never start
+   the audit unasked.
 
 **Also check that this session's work is actually visible** where other people
-and agents read it: your task's status and final worklog entry should be on the
+and agents read it: your issue's status and final worklog entry should be on the
 Colby Maestro **Worker**, not only in the local mirror
 (`~/AGENTS-maestro.md` → "Do not add to the drift"). Work recorded into a store
 nobody reads is, from the operator's side, work nobody did.
@@ -1534,7 +1806,8 @@ If yes to any: **present the proposals and ask Justin to review.** Do not edit
 `~/AGENTS.md` or a template unprompted from a session about something else — say
 what you would change and why, and let him decide.
 
-**When he approves one, edit the BLOCK, not the briefing.** `~/AGENTS.md`, the
+**When he approves one, edit the BLOCK on GitHub, never the home copy** (rule 8 of
+"Universal conventions" says what a local edit costs). `~/AGENTS.md`, the
 `AGENTS-*.md` topic files and `~/.claude/CLAUDE.md` are all rendered from
 `generator/blocks/*.md` in colby-ecosystem, so the home copy and the repo copy are
 both output. The loop, and `apply` is not the whole of it:
@@ -1575,20 +1848,25 @@ you hit today.
 maestro MCP's `execute`:
 
 ```js
-async () => codemode.request({ method: "POST", path: "/api/tasks", body: {
+async () => codemode.request({ method: "POST", path: "/api/issues", body: {
   project_key: "colby-ecosystem", repo_path: "/Users/126colby/.colby-ecosystem",
   title: "PROPOSAL: …", description: "What you hit, the measurement, where.",
-  status: "backlog", priority: "medium", task_type: "task",
+  status: "backlog", priority: "p2", severity: "s3", task_type: "chore",   // rate both yourself
   tags: ["proposal", "agents-md"],
   plan_id: "95b7c398ea52", section_ids: ["6268f2184107"],   // agents-md heading
+  estimate: { total_tokens: N, confidence: "medium" },      // N: your own figure, a whole number > 0
 }})
 ```
+
+`N` is deliberately not a number: Maestro refuses a create with no estimate, and a
+copied placeholder would be stored as one. A create needs `task_type`, `priority`
+(`p0` to `p4`), `severity` (`s0` to `s4`) and `estimate`.
 
 Kinds and their headings in the **Proposals to the shared standards** plan
 (`95b7c398ea52`): `agents-md` `6268f2184107` · `template` `d4d9ff099be4` ·
 `new-template` `418ca344bfed` · `docs` `f875da16dd52` · `tooling` `0b94233bc20a`.
-Proposals land as `backlog` tasks in `colby-ecosystem`. **Check the queue before
-filing** (`GET /api/tasks?project_key=colby-ecosystem`) so you add to an existing
+Proposals land as `backlog` issues in `colby-ecosystem`. **Check the queue before
+filing** (`GET /api/issues?project_key=colby-ecosystem`) so you add to an existing
 proposal rather than duplicating it. What makes a proposal worth filing:
 **`~/AGENTS-maestro.md`**.
 
