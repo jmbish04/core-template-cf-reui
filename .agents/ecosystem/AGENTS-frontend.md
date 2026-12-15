@@ -145,6 +145,143 @@ ELEMENT" below. The default swap destroys an iframe, a WebGL canvas or live medi
 
 ---
 
+# Build a screen in this order — plan, find, install, fit the data, show it
+
+Justin has repeated every rule in this chapter. Measured 2026-12-14 with
+`scripts/repeated-feedback --days 30`: he raised hand-rolled UI in 19 of 93
+sessions (20%). Two hooks in `claude/hooks/ui_review_gate.py` enforce part of it on
+Claude Code. Other agents follow it from here.
+
+## 1. Plan before code
+
+Write 4 lines first, in the reply or the issue:
+
+1. Who reads this page, and the one decision it helps them make.
+2. The fields, and for each one: unique or repeated, long or short, number or text.
+3. The journey: where the reader comes from, what they do here, where they go next.
+4. The empty, loading and error states.
+
+**A new page, or a page with more than 2 regions, also gets a drawing first.** The UX
+researcher writes the user stories and checks past corrections (`reui` lessons in
+Colby Maestro, and `scripts/repeated-feedback`). The frontend designer makes 2 or 3
+variants in Stitch, through core-guardian's `stitch_*` tools, and shows them to Justin.
+Stitch is a sketch on a napkin: take the flow from it, never its HTML, colours or
+components. A small change to an existing page skips the drawing, never the plan.
+
+## 2. Find a screen that already solves this journey
+
+Search by journey ("triage a queue", "compare plans"), not by component. Start with
+whole screens, and stop at the first real match:
+
+| Order | Library | Use it for | How |
+|---|---|---|---|
+| 1 | **devl** | whole screens and app flows. Free, and built on Base UI like ours | `suggest_for`, then `get_item` |
+| 2 | **Shoogle** | everything else: it searches all community shadcn registries | `search_registry_items` |
+| 3 | **beste** | a different layout idea. Pro licence held | `search_blocks`, `get_block_source` |
+| 4 | **ReUI** | always, for what you install | `compose_page`, `search` with `surface: "frame"` |
+
+**1 to 3 are references. ReUI is what ships.** Study the layout and the interaction,
+then rebuild it from ReUI blocks with our tokens. A paid block you cannot install is
+still worth a look: study its preview and build the idea in ReUI. Never mix in a
+second library's colours, radius or fonts. **Start from 1 whole screen and swap parts into
+it.** Assembling a page from 4 half-blocks is the last choice, for when nothing matched.
+Name the screen you started from in the PR.
+
+## 3. MCP servers: remote HTTPS only
+
+| Server | URL |
+|---|---|
+| `reui` | `https://mcp.reui.io` (Pro licence in the `Authorization` header) |
+| `devl` | `https://devl.dev/mcp` |
+| `shoogle` | `https://mcp.shoogle.dev/mcp` |
+| `beste-ui` | `https://beste.dev/api/mcp` (licence in the user-level config, never in a repo) |
+
+Add them with the `http` transport. Never run a UI library's MCP through `npx`,
+`node`, `mcp-remote` or a local port. Never add `reui` or `beste-ui` again at project
+level: that entry has no licence, hides the licensed one, and Pro blocks vanish.
+
+## 4. The data grid
+
+**Install a Pro block that already has what was asked for.** Grouping, advanced
+filters, sorting, pinning and column display all ship in the ReUI Data Grid blocks. If
+you are writing a filter popover or a group header yourself, stop and install.
+
+- **Groups collapse and expand**, show a count, and a long group scrolls inside itself.
+- **The grid fills the width of the page**, on a phone and on a 2,560 px screen. No
+  `max-w-*`, no `mx-auto`, no fixed pixel width on the page or the grid.
+- **Columns use all of that width.** The column that names the row (the title) takes
+  the free space and wraps or shows at least 40 characters. Short fields take only what
+  they need. Columns squeezed on the left beside an empty right half is a bug.
+- **A column with the same value in every row ships hidden**, in the column display
+  menu. Owner is the usual one: Justin is the only user. Keep the column, hide it.
+- Text and its header align left. Numbers and their header align right. Nothing is
+  centred except an icon-only column.
+
+## 5. Page layout
+
+- The page is the surface. Do not put a whole page inside a card, and do not centre a
+  tool page. Only long reading text gets a maximum width.
+- Titles, descriptions and form fields start at the left. Page actions sit at the right
+  end of the header row. A button is never centred in a header.
+- Use the extra room on a wide screen: more columns, a detail pane, a second chart.
+
+## 6. Numbers and stat cards
+
+- **Compact by default: `29.2B`, `1.4M`, `$3.2K`.** The exact value goes in a tooltip.
+  `Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 })`.
+  When the exact number is the point, it has commas.
+- **A stat card shows a number that can be good or bad, with a comparison**: the change
+  against last period, a target, or a trend line. No comparison means it is not a stat.
+- A page does not need a stat row. Leave it out when the plan has no question that 3 to
+  5 numbers answer.
+- **Live values use [`liveline`](https://benji.org/liveline)**: a canvas line chart
+  that takes `{ time, value }` points, fed from a Durable Object over a WebSocket. Give
+  its parent a height. For data that does not change while you watch, use ReUI charts.
+
+## 7. Show it with Agentation
+
+**Every new page and every visible change is put in front of Justin for review, in the
+same turn.** He always has feedback, and he gives it by clicking on the page.
+
+Install once per repo: `pnpm add -D agentation`. Then add this file and one line in the
+shared layout. Tested 2026-12-14 with agentation 3.1.2: the toolbar shows in dev, and
+the production build carries 460 bytes of it instead of 464 KB.
+
+```tsx
+// src/components/review-toolbar.tsx
+import { lazy, Suspense } from "react";
+
+const Agentation = import.meta.env.DEV
+  ? lazy(() => import("agentation").then((m) => ({ default: m.Agentation })))
+  : () => null;
+
+export const ReviewToolbar = () => (
+  <Suspense>
+    <Agentation />
+  </Suspense>
+);
+```
+
+```astro
+{import.meta.env.DEV && <ReviewToolbar client:only="react" />}
+```
+
+Then:
+
+1. Check the page yourself first: 375, 1,440 and 2,560 px, dark and light.
+2. Open it in the browser pane and give Justin the link.
+3. He clicks, writes notes, presses copy and pastes them back. Each note names its element.
+4. Fix every note. A note you have seen before is a lesson: file it (see "Lessons learned").
+
+**No `agentation-mcp` on this Mac.** Its quick start runs a local Node server, which
+section 3 rules out. Copy and paste needs no server at all.
+
+**Agentation is the only review tool. Never install Vignette**: Justin removed it on
+2026-12-14. Tripwire is not a UI check either: it vets pull requests by author and file
+count. `scripts/ui-guard.mjs` is what keeps screens consistent.
+
+---
+
 # Base UI is the primitive layer. Radix is the thing being migrated off.
 
 **Decided 2026-10-04. Every new frontend uses Base UI primitives; `components.json`
@@ -572,7 +709,7 @@ block or component that replaces what is there, from the design system's catalog
 **Record it on colby-maestro** — the plan lives there, not in a chat transcript.
 Use the session's `mcp__colby-maestro__*` tools (pre-approved; no need to ask):
 the repo slug as `project_key`, an epic as a parent task, each retrofit item as a
-child, `task_type` and `priority` on every one, tagged `reui,retrofit`. The audit
+child, `task_type`, `priority`, `severity` and `estimate` on every one, tagged `reui,retrofit`. The audit
 findings go in the epic's worklog so the evidence travels with the plan. If the
 MCP is not in this session, fall back to the Worker's REST API — both shapes are
 in `~/AGENTS-maestro.md`. Then tell Justin what you filed, and stop: the retrofit
@@ -780,7 +917,8 @@ Counts and contents drift — re-read the pages, never trust a number written he
 
 ## The per-page workflow
 
-For **each page the app needs**, in order:
+For **each page the app needs**, after "Build a screen in this order" gave you a starting
+screen, or none matched, in order:
 
 1. **Start at the page-shaped block.** A dashboard page starts at the dashboard
    blocks — they are near-complete pages in themselves, with metrics, charts and
@@ -818,6 +956,132 @@ block's stock example breaks them — and `ui-guard` will say so.
 
 When a block's stock chart violates one of these, that is expected — retrofit it.
 That is what the charts page is for.
+
+## Mermaid renders through Pele, not mermaid.js
+
+**Every diagram on every frontend goes through [Pele](https://pele.run/)
+(`npm install pele`, MIT, zero dependencies).** Keep authoring in Mermaid syntax;
+change what turns that syntax into SVG. `mermaid.js` is not to be added to a new
+frontend, and the two repos still carrying it are to be migrated.
+
+```ts
+import { render } from "pele";
+const { svg } = render(source, { maxWidth: 720 });
+```
+
+`render()` is **synchronous**, so a diagram can be drawn at build time and the page
+ships SVG with no client JavaScript at all. That is the point, and it is what
+neither repo can do today.
+
+### Why, with the numbers behind it
+
+|  | Pele | mermaid.js |
+|---|---|---|
+| Bundle, gzip | 267 kB | 1.6 MB |
+| Render time | 0.05–0.3 ms | 6–82 ms |
+| Direct dependencies | 0 | 23 |
+| Narrow screens | adapts the layout | scales the diagram down |
+| Theming | CSS variables, no re-render | `themeVariables` config, re-render |
+
+Measured on this machine 2026-11-20, against `colby-maestro.hacolby.workers.dev`:
+a docs page's diagram took **6 seconds** to appear from a cold load, and its own
+source comment names the cause — a static `import mermaid` pulled mermaid plus
+elk (~1.5 MB), cytoscape, katex and dagre into the entry chunk, **~2.8 MB of
+JavaScript parsed before the page became interactive**. `core-guardian` carries
+the same library behind a `client:visible` island.
+
+So the report that "the charts never render" is half right, and the half that is
+wrong matters: they do render, late. A reader who scrolls past in under six
+seconds sees nothing, and a reader whose network is slower sees the raw
+`flowchart TB …` source until the library lands.
+
+### What this does NOT fix
+
+**Reading the diagram source back out of the DOM is still broken, and Pele does
+not change that.** A ```` ```mermaid ```` fence goes to Shiki, which emits one
+`<span>` per line with no newline characters, so `el.textContent` returns the
+whole graph on one line and no parser can read it. Pele's own CDN snippet reads
+`el.textContent`, so it inherits the same defect.
+
+Two consequences, both load-bearing:
+
+1. Where a repo renders in the browser, **keep the `<pre class="mermaid">`
+   convention** that bypasses Shiki. It is not a drop-in swap. `mermaid.run()`
+   takes a node list and reads each diagram's source from the DOM; `mount()` is
+   a named import taking `(element, source, options)`, so the page has to hand
+   it the source. Pass it from wherever the page already holds it — the markdown
+   string, a `data-` attribute, a JSON island — and never from `el.textContent`,
+   for the reason above:
+
+   ```ts
+   import { mount } from "pele";
+   for (const el of document.querySelectorAll<HTMLElement>("pre.mermaid")) {
+     mount(el, el.dataset.source!, { maxWidth: el.clientWidth });
+   }
+   ```
+2. Better: render at **build time** from the markdown source string, through a
+   rehype plugin or the page's own frontmatter, and the fence works, the
+   workaround goes away, and the page ships no diagram JavaScript.
+
+### Theming
+
+Pele takes CSS variables, so the hand-tuned `themeVariables` object each repo
+currently carries is deleted, not ported. Set the seven variables from the app's
+own design tokens, and a theme toggle needs no re-render:
+
+```css
+.pele {
+  --pele-bg: var(--background);
+  --pele-fg: var(--foreground);
+  --pele-muted: var(--muted-foreground);
+  --pele-line: var(--border);
+  --pele-surface: var(--card);
+  --pele-surface-alt: var(--muted);
+  --pele-border: var(--border);
+}
+```
+
+### Options worth knowing before you guess one
+
+- `idPrefix` — declared in `RenderOptions` and **inert in 1.13.0**. Measured
+  across the 33 diagram types that ship: 25 render, 1 of those (sankey) honours
+  it, and the other 24 emit a byte-identical SVG with it and without it. The
+  hazard it reads like a fix for is real — 23 of those 25 emit ids that collide
+  between two renders (`id="A"`, `id="L_A_B_0"`) — so give each diagram its own
+  root element and scope any CSS and script to that root. Do not pass this and
+  assume two diagrams on one page are safe.
+- `maxWidth` — pass the container's width; Pele wraps labels and re-spaces rather
+  than shrinking the text. This replaces `flowchart: { useMaxWidth: false }` plus a
+  horizontal scroll container.
+- `autoDirection` (on by default, `directionBreakpoint` 640 px) — a supported
+  diagram turns vertical on a phone instead of becoming unreadable.
+- `responsive: false` — a fixed pixel size when you want one.
+- Entry points: `pele` is everything; `pele/core` + `register()` ships only the
+  diagram types a repo actually uses; `pele/lazy` gives `renderAsync()`.
+
+Pin the exact version (`npm info pele version`), never a range: a renderer that
+changes under a docs page changes every diagram on it at once.
+
+### Errors
+
+`render()` throws `PeleError`, and **the message contains the diagram source**.
+Write it with `textContent`, never `innerHTML`:
+
+```ts
+import { render, PeleError } from "pele";
+
+try {
+  container.innerHTML = render(source).svg;
+} catch (error) {
+  if (!(error instanceof PeleError)) throw error;
+  container.textContent = error.message;
+}
+```
+
+For a diagram whose source did not come from this repo, read
+<https://pele.run/security> first: `linkSchemes`, `imageSchemes`, `links`,
+`images` and `icons` are the knobs, and the defaults already refuse a
+`javascript:` href.
 
 ## The obvious surfaces, as a starting point
 
@@ -857,15 +1121,20 @@ That makes it **two proposals at the end of such a session**, not one:
 Both go to colby-maestro (the control plane; full rules in
 `~/AGENTS-maestro.md`):
 
-```bash
-colby-maestro propose --kind agents-md \
-  --title "ReUI: ops workbench wants a three-region resizable shell, not a mini rail" \
-  --detail "The mini-rail shell buried the queue; the resizable three-region shell put queue, detail and log side by side. Hit on core-tail."
+```js
+async () => codemode.request({ method: "POST", path: "/api/issues", body: {
+  project_key: "colby-ecosystem", repo_path: "/Users/126colby/.colby-ecosystem",
+  title: "PROPOSAL: ReUI ops workbench wants a three-region resizable shell, not a mini rail",
+  description: "The mini-rail shell buried the queue; the resizable three-region shell put queue, detail and log side by side. Hit on core-tail.",
+  status: "backlog", priority: "p2", severity: "s3", task_type: "chore",   // rate both yourself
+  tags: ["proposal", "agents-md", "reui"],
+  plan_id: "95b7c398ea52", section_ids: ["6268f2184107"],
+  estimate: { total_tokens: N, confidence: "medium" },   // N: your own figure, a whole number > 0
+}})
 ```
 
-`--kind agents-md` files it for review under the `colby-ecosystem` project; tag
-the frontend ones **`reui`** so they can be found as a set. When filing over MCP's `execute`,
-include `tags: ["proposal", "agents-md", "reui"]` in the task body.
+It lands for review under the `colby-ecosystem` project. The **`reui`** tag is how the
+frontend ones are found as a set.
 
 The lesson names the change, why the original choice was wrong, and where it was
 hit — never "we should be careful with ReUI". A correction Justin has made twice
@@ -893,13 +1162,13 @@ Carried forward — these are still non-negotiable on every UI:
   `@hono/zod-openapi` and Zod. `/scalar` and `/swagger` render that live document.
   Never a hand-written or committed spec file.
 - **`/docs`** overview + `/docs/{page}` subpages — **built with
-  [Nimbus](https://github.com/cloudflare/nimbus), always** (see below)
+  [Nimbus](https://github.com/cloudflare/nimbus)** (see below for the one exception)
 
-### `/docs` is a Nimbus site. No exceptions. (Justin, 2026-10-21)
+### `/docs` is a Nimbus site. One exception. (Justin, 2026-10-21, narrowed 2026-12-12)
 
 Technical docs under `/docs` are built with `cloudflare/nimbus`. Do not hand-roll
-docs pages in the app's own Astro routes, and do not use Starlight, Docusaurus,
-VitePress or MkDocs.
+docs pages in the app's own Astro routes, and do not use Docusaurus, VitePress or
+MkDocs.
 
 - **New docs:** `npx @cloudflare/create-nimbus-docs@latest`. **An existing Astro
   app:** `pnpm exec nimbus-docs init` adopts it in place.
@@ -914,6 +1183,26 @@ VitePress or MkDocs.
   changes between minor releases. Read the changelog before you upgrade.
 - Nimbus ships `/llms.txt`, `/llms-full.txt` and a Markdown copy of each page by
   default. Do not remove them; agents read the docs through them.
+
+#### The one exception
+
+**A standalone reference site for a single Worker may use Starlight.** That is a
+site whose whole job is to document one service's own
+surface, with no product UI beside it — the reference pages are the app. Anything
+with a product, a dashboard or an app shell is not this, and stays on Nimbus.
+
+Justin, 2026-12-12, narrowing his own 2026-10-21 rule after
+`jmbish04/woodpecker-mcp` shipped a 7-page Starlight site on his direct
+instruction. The record, including the two options he turned down, is
+`docs/decisions/2026-11-28-starlight-vs-nimbus-for-docs.md` in that repo. The
+reason the rule moved rather than the site: a rule reading "no exceptions" with a
+live exception behind it teaches the next agent to ignore the rule, which costs
+more than the one site it would have caught.
+
+Taking the exception costs you what Nimbus gives for free, so pay it by hand:
+Starlight ships no `/llms.txt`, no `/llms-full.txt` and no Markdown copy of each
+page, and agents read the docs through those.
+
 - **Settings** (`/settings`) — persisted to D1 or SQLite, never localStorage
 - **Tags** (`/settings/tags`) — a real `tags` + `tag_mappings` vocabulary, never a
   comma-separated column: it cannot be indexed, coloured, or deduped
