@@ -3,6 +3,7 @@ import type { Portal } from "@/components/design/types";
 /** Desktop: one row per page. The story is on the left, the 3 clients sit side by side. */
 import {
   CLIENTS,
+  counts,
   Libraries,
   Missing,
   NoPages,
@@ -50,7 +51,7 @@ export default function DesignHomeDesktop() {
                       href={`/design/${page.slug}/changes`}
                       className="text-muted-foreground text-sm hover:underline"
                     >
-                      {page.change_count} changes · {page.open_note_count} open notes
+                      {counts(page)}
                     </a>
                   </div>
                   <div className="flex min-w-0 flex-1 items-start gap-4">

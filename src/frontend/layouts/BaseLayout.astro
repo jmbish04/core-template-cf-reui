@@ -26,10 +26,12 @@ interface Props {
 
 const { title, description, ogImage } = Astro.props;
 const activePath = Astro.url.pathname;
-const defaultOpen = Astro.cookies.get("sidebar_state")?.value !== "false";
 // Resolved server-side by src/frontend/middleware.ts, so the page renders one
 // variant rather than shipping three and flashing the wrong one.
 const device = Astro.locals.device;
+// A phone held sideways is wide enough for the full sidebar, which then takes 30% of the page.
+const sidebar = Astro.cookies.get("sidebar_state")?.value;
+const defaultOpen = sidebar ? sidebar !== "false" : device.surface !== "mobile";
 // Never a literal: this repo is a template, and a hardcoded name or repo link
 // would make every fork display the template's identity instead of its own.
 const identity = readWorkerIdentity(env);

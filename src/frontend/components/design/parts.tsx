@@ -134,6 +134,11 @@ export function PortalLinks({ portal, size = "sm" }: { portal: Portal; size?: "s
   );
 }
 
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+
+export const counts = (page: Portal["pages"][number]) =>
+  `${count(page.change_count, "change")} · ${count(page.open_note_count, "open note")}`;
+
 export function Libraries({ portal }: { portal: Portal }) {
   if (portal.libraries.length === 0)
     return (

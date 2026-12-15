@@ -1,11 +1,20 @@
 import type { Portal } from "@/components/design/types";
 
 /** Mobile: a feed. Pictures swipe sideways inside a page; landscape shows 2 pages per row. */
-import { CLIENTS, Missing, NoPages, PortalLinks, Ready, ShotView } from "@/components/design/parts";
+import {
+  CLIENTS,
+  counts,
+  Libraries,
+  Missing,
+  NoPages,
+  PortalLinks,
+  Ready,
+  ShotView,
+} from "@/components/design/parts";
 import { useDesign } from "@/components/design/use-design";
 import { Frame, FramePanel } from "@/components/reui/frame";
 
-const WIDTH = { desktop: "w-[85%]", tablet: "w-[70%]", mobile: "w-[40%]" };
+const WIDTH = { desktop: "w-[85%]", tablet: "w-[70%]", mobile: "w-[25%]" };
 
 export default function DesignHomeMobile() {
   const load = useDesign<Portal>("");
@@ -26,7 +35,7 @@ export default function DesignHomeMobile() {
                       {page.title || page.route_path}
                     </span>
                     <span className="text-muted-foreground text-xs">
-                      {page.change_count} changes · {page.open_note_count} open notes
+                      {counts(page)}
                     </span>
                   </a>
                   <div className="flex snap-x snap-mandatory items-start gap-3 overflow-x-auto overscroll-x-contain">
@@ -48,6 +57,7 @@ export default function DesignHomeMobile() {
               </Frame>
             ))}
           </div>
+          <Libraries portal={portal} />
           <PortalLinks portal={portal} size="lg" />
         </div>
       )}

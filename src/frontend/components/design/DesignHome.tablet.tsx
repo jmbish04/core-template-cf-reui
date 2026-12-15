@@ -7,7 +7,15 @@ import { useState } from "react";
 
 import type { Client, Portal } from "@/components/design/types";
 
-import { CLIENTS, Missing, NoPages, PortalLinks, Ready, ShotView } from "@/components/design/parts";
+import {
+  CLIENTS,
+  Libraries,
+  Missing,
+  NoPages,
+  PortalLinks,
+  Ready,
+  ShotView,
+} from "@/components/design/parts";
 import { useDesign } from "@/components/design/use-design";
 import { Frame, FramePanel } from "@/components/reui/frame";
 import { Button } from "@/components/ui/button";
@@ -23,6 +31,7 @@ export default function DesignHomeTablet() {
         if (!page) return <NoPages />;
         return (
           <div className="flex flex-col gap-4">
+            <Libraries portal={portal} />
             <PortalLinks portal={portal} size="lg" />
             <div className="grid gap-4 landscape:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
               <div className="flex min-w-0 flex-col gap-1">
