@@ -64,7 +64,7 @@ try {
       { timeout: 60_000 },
     );
     await page.addStyleTag({
-      content: "[data-feedback-toolbar],astro-dev-toolbar{display:none!important}",
+      content: "agentation-toolbar,[data-feedback-toolbar],astro-dev-toolbar{display:none!important}",
     });
     const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     const path = join(dir, `${client}.png`);
