@@ -13,7 +13,7 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "build": "node scripts/ui-guard.mjs && astro build",
+    "build": "node scripts/make-favicon.mjs --check && node scripts/ui-guard.mjs && astro build",
     "preview": "wrangler dev",
     "start": "astro dev",
     "fmt": "oxfmt",
@@ -34,6 +34,7 @@
     "guardian:project": "node scripts/set-guardian-project.mjs",
     "guardian:project:check": "node scripts/set-guardian-project.mjs --check",
     "ui-guard": "node scripts/ui-guard.mjs",
+    "icon:check": "node scripts/make-favicon.mjs --check",
     "deploy:vars": "node scripts/set-deploy-vars.mjs",
     "deploy:vars:check": "node scripts/set-deploy-vars.mjs --check"
   },

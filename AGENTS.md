@@ -50,6 +50,7 @@ Welcome to the `core-template-cfw-assets-astro-shadcn` template. This is a unifi
 
 This repository relies heavily on AI agents for rapid prototyping and feature generation. If you are an AI agent, you must strictly follow these directives:
 
+0. **The app's own icon and logo come first.** Before any page or route: read what the app does, then `node scripts/make-favicon.mjs --search "<words>"` and `node scripts/make-favicon.mjs --icon <lucide-name>`. The mark in `public/` is the template's, and `pnpm run build` refuses an app that still has it. Do not ask first. Say in the commit which mark you chose and why.
 1. **Read Startup Rules:** Immediately review `.agent/rules/startup.md` before writing any code. It contains critical instructions for your first steps.
 2. **Reference App, Not a Blank Page:** The template ships a complete running app (see "Template App Surface" below) so a new project inherits working patterns. Build the user's frontend by REPLACING the parts they don't need, not by starting from an empty `index.astro`. Keep the app shell, the nav config, and the docs pointers on every page.
 3. **Environment Strictness:** We use `worker-configuration.d.ts` for Cloudflare types. Never manually define `interface Bindings`. Always use `Bindings: Env` on Hono applications.
