@@ -154,6 +154,9 @@ Claude Code. Other agents follow it from here.
 
 ## 1. Plan before code
 
+**The app has its own icon and logo first.** `node scripts/make-favicon.mjs --check`. If it
+names a fault, fix that before this screen ("Every app ships its own icon" in `~/AGENTS.md`).
+
 Write 4 lines first, in the reply or the issue:
 
 1. Who reads this page, and the one decision it helps them make.
@@ -681,13 +684,16 @@ session.
 1. Create it from `jmbish04/core-template-cf-reui` — stack, `components.json`,
    both registries, the theme, the shell layout, and `scripts/ui-guard.mjs` already
    wired into the build. Colby Maestro provisions the rest.
-2. Compile the design system's tokens into the project's `tokens.css` / theme
+2. **Give it its own icon and logo, before anything else.** Read what the app does, then
+   `node scripts/make-favicon.mjs --search "…"` and `--icon <lucide-name>`. The template's
+   own mark is in `public/`, so the build refuses until this is done. Never ask first.
+3. Compile the design system's tokens into the project's `tokens.css` / theme
    layer **before installing any component**. Installing first means retokening
    every file by hand afterwards.
-3. Drop the design system's `AGENTS.md` at the repo root (its "Agent instructions"
+4. Drop the design system's `AGENTS.md` at the repo root (its "Agent instructions"
    section is the template) and fill in the project-specific lines.
-4. Pick the app shell from the block catalogue; strip what the app has no use for.
-5. Wire `/docs`, `/openapi.json`, `/scalar`, `/swagger` into the nav — these are
+5. Pick the app shell from the block catalogue; strip what the app has no use for.
+6. Wire `/docs`, `/openapi.json`, `/scalar`, `/swagger` into the nav — these are
    already in "What every app ships"; the shell contract is what enforces them.
    `/docs` is a Nimbus site (`pnpm exec nimbus-docs init`, `base: "/docs"`).
 
@@ -1233,8 +1239,8 @@ page, and agents read the docs through those.
 - **Tags** (`/settings/tags`) — a real `tags` + `tag_mappings` vocabulary, never a
   comma-separated column: it cannot be indexed, coloured, or deduped
 - **Favicon + logo that depict the project** — `node scripts/make-favicon.mjs
-  --search "…"` then `--icon <lucide-name>`; never initials. Full rule in
-  `~/AGENTS-cloudflare-workers.md`
+  --search "…"` then `--icon <lucide-name>`; never initials. The first step in every
+  app, and the build and a hook check it. Full rule in `~/AGENTS.md`
 - **`/design`** and `/design.md` — every page on 3 devices, with its goal, journey and
   change log. See "Every app has a design portal" below
 - **3 layouts per page** — desktop, tablet and mobile, each its own file

@@ -26,7 +26,18 @@
     "directory": "./dist",
     // The Worker answers everything, but not the files that Vite serves in `astro dev`. With
     // plain `true` they all get a 404, so no page of the app becomes interactive in dev.
-    "run_worker_first": ["/*", "!/@*", "!/node_modules/*", "!/src/*"],
+    // The icon files in public/ are excluded by name for the same reason.
+    "run_worker_first": [
+      "/*",
+      "!/@*",
+      "!/node_modules/*",
+      "!/src/*",
+      "!/favicon.*",
+      "!/icon-128.png",
+      "!/apple-touch-icon.png",
+      "!/logo.svg",
+      "!/og.png",
+    ],
     "not_found_handling": "404-page",
   },
   // All inference goes through core-guardian — see ~/AGENTS-ai.md. There is

@@ -12,6 +12,15 @@ corepack pnpm install
 corepack pnpm dev
 ```
 
+## First step: the app's own icon and logo
+
+`public/` holds the template's mark. A new app makes its own before anything else, or its build stops:
+
+```bash
+node scripts/make-favicon.mjs --search "<words for what the app does>"
+node scripts/make-favicon.mjs --icon <lucide-name>
+```
+
 ## Template Intake Automation
 
 When this repository is used through GitHub's **Use this template** flow, `.github/workflows/setup-template.yml` runs once on the first push in the new repository. It will:
