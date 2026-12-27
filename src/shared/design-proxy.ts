@@ -16,7 +16,13 @@ export function designUpstream(
 ): string | null {
   // One plain name, never empty, "." or "..": it becomes a path segment on Maestro.
   if (!/^[a-z0-9][a-z0-9._-]*$/i.test(project)) return null;
-  const { pathname, search } = new URL(url, "http://app");
+  let parsed: URL;
+  try {
+    parsed = new URL(url, "http://app");
+  } catch {
+    return null;
+  }
+  const { pathname, search } = parsed;
   // A path the URL parser had to rewrite (dot segments) is refused, not followed. The Worker
   // passes a full URL and the dev server a bare path, so compare the path part only.
   if (pathname !== url.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, "").split(/[?#]/)[0]) {
@@ -56,3 +62,16 @@ export function labelNote(path: string, method: string, body: string, client: st
     return body; // Maestro answers 400 and says why.
   }
 }
+
+/**
+ * Whether a write's body type may pass. POST and PATCH carry a note and must be JSON. The toolbar
+ * sends DELETE with no body and no Content-Type, so a DELETE passes unless it claims another type.
+ */
+export function bodyTypeAllowed(method: string, contentType: string | undefined): boolean {
+  if (method === "GET") return true;
+  const json = /^application\/json\s*(;|$)/i.test(contentType ?? "");
+  return method === "DELETE" ? !contentType || json : json;
+}
+
+/** A status that would send the bearer somewhere else if followed. 304 is not one. */
+export const isRedirect = (status: number) => [301, 302, 303, 307, 308].includes(status);

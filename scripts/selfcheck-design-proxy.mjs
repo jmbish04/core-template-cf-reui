@@ -2,7 +2,12 @@
 /** What may pass from this app to Colby Maestro. Break one rule in design-proxy.ts and a case fails. */
 import assert from "node:assert/strict";
 
-import { designUpstream, labelNote } from "../src/shared/design-proxy.ts";
+import {
+  bodyTypeAllowed,
+  designUpstream,
+  isRedirect,
+  labelNote,
+} from "../src/shared/design-proxy.ts";
 
 const go = (method, url, site) => designUpstream("my-app", method, url, site);
 
@@ -78,4 +83,13 @@ assert.equal(
   "a query string does not hide the annotations path",
 );
 assert.equal(labelNote(posted, "POST", "[1]", "tablet"), "[1]", "an array passes for Maestro to refuse");
+assert.equal(go("GET", "http://["), null, "an unparseable URL is refused, not thrown");
+assert.ok(bodyTypeAllowed("DELETE", undefined), "the toolbar's DELETE has no body and no type");
+assert.ok(!bodyTypeAllowed("DELETE", "text/plain"), "a DELETE claiming another type is refused");
+assert.ok(!bodyTypeAllowed("POST", undefined), "a note with no type is refused");
+assert.ok(!bodyTypeAllowed("POST", "text/plain"), "a cross-site-safe type is refused");
+assert.ok(!bodyTypeAllowed("POST", "application/jsonx"), "the subtype must end at json");
+assert.ok(bodyTypeAllowed("PATCH", "Application/JSON; charset=utf-8"), "the type is case-insensitive");
+assert.ok(isRedirect(302) && isRedirect(308), "redirects are caught");
+assert.ok(!isRedirect(304), "304 Not Modified is not a redirect");
 console.log("selfcheck-design-proxy: all cases passed");
