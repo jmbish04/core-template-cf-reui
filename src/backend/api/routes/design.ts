@@ -24,6 +24,9 @@ designRouter.all("/*", async (c) => {
   const project = (c.env as { MAESTRO_PROJECT?: string }).MAESTRO_PROJECT || c.env.WORKER_NAME;
   const path = designUpstream(project, c.req.method, c.req.url, c.req.header("Sec-Fetch-Site"));
   if (!path) return c.json({ error: "Not allowed through the app" }, 403);
+  if (c.req.method !== "GET" && !c.req.header("Content-Type")?.startsWith("application/json")) {
+    return c.json({ error: "Send JSON" }, 415);
+  }
 
   const key = await getWorkerApiKey(c.env);
   if (!key) return c.json({ error: "Maestro is not reachable: the credential is not bound" }, 503);
@@ -46,7 +49,12 @@ designRouter.all("/*", async (c) => {
           ? undefined
           : labelNote(path, c.req.method, await c.req.text(), surface),
       signal: c.req.raw.signal,
+      // Never follow a redirect with the bearer attached.
+      redirect: "manual",
     });
+    if (upstream.status >= 300 && upstream.status < 400) {
+      return c.json({ error: `Colby Maestro redirected (${upstream.status})` }, 502);
+    }
     return new Response(upstream.body, {
       status: upstream.status,
       headers: {

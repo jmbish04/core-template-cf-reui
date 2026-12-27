@@ -23,11 +23,21 @@ export function designDev(project: string): Plugin {
         const url = req.url ?? "";
         if (!/^\/(api\/design|design\.md)([/?]|$)/.test(url)) return next();
         const fail = (status: number, error: string) => {
+          if (res.headersSent) return void res.end();
           res.statusCode = status;
           res.setHeader("Content-Type", "application/json");
           res.end(JSON.stringify({ error }));
         };
+        // The key rides on every forwarded request: only this machine may use the proxy,
+        // even when `astro dev --host` puts the dev server on the LAN.
+        const from = req.socket.remoteAddress ?? "";
+        if (!["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(from)) {
+          return fail(403, "The design proxy answers this machine only");
+        }
         const method = req.method ?? "GET";
+        if (method !== "GET" && !req.headers["content-type"]?.startsWith("application/json")) {
+          return fail(415, "Send JSON");
+        }
         const path = designUpstream(project, method, url, req.headers["sec-fetch-site"] as string);
         if (!path) return fail(403, "Not allowed through the app");
         const { surface } = resolveDeviceSurface({
@@ -40,6 +50,10 @@ export function designDev(project: string): Plugin {
           key ??= execFileSync("tokens", ["show", "WORKER_API_KEY", "--value-only"], {
             encoding: "utf8",
           }).trim();
+          if (!key) {
+            key = undefined;
+            return fail(500, "tokens returned no WORKER_API_KEY");
+          }
           const upstream = await fetch(MAESTRO + path, {
             method,
             headers: {
@@ -57,7 +71,12 @@ export function designDev(project: string): Plugin {
                     surface,
                   ),
             signal: gone.signal,
+            // Never follow a redirect with the bearer attached.
+            redirect: "manual",
           });
+          if (upstream.status >= 300 && upstream.status < 400) {
+            return fail(502, `Colby Maestro redirected (${upstream.status})`);
+          }
           res.statusCode = upstream.status;
           res.setHeader("Content-Type", upstream.headers.get("content-type") ?? "application/json");
           res.flushHeaders();

@@ -37,6 +37,27 @@ assert.equal(
 assert.equal(go("GET", "/api/design/%2e%2e%2fissues"), null, "nor an encoded dot-dot");
 assert.equal(go("GET", "/api/design/%E0%A4%A"), null, "a broken escape is refused, not thrown");
 
+assert.equal(
+  go("POST", "/api/design/agentation/sessions"),
+  null,
+  "a write with no Sec-Fetch-Site fails closed",
+);
+assert.equal(
+  go("POST", "/api/design/agentation/sessions", "none"),
+  null,
+  "a write typed into the address bar is refused",
+);
+assert.equal(go("GET", "/api/design/../issues"), null, "a dot segment the parser rewrites");
+assert.equal(go("GET", "/api/design/notes/../pages"), null, "a dot segment inside the prefix");
+assert.equal(
+  go("GET", "https://app.example/api/design/notes?status=pending"),
+  "/api/design/my-app/notes?status=pending",
+  "the Worker passes a full URL, and it still passes",
+);
+assert.equal(go("GET", "/api/designer"), null, "only the /api/design prefix itself");
+assert.equal(designUpstream("", "GET", "/api/design", undefined), null, "an empty project");
+assert.equal(designUpstream("..", "GET", "/api/design", undefined), null, "a dot-dot project");
+
 const posted = go("POST", "/api/design/agentation/sessions/s1/annotations", "same-origin");
 const note = JSON.parse(labelNote(posted, "POST", '{"id":"1","comment":"x"}', "tablet"));
 assert.deepEqual(note, { id: "1", comment: "x", client: "tablet" }, "a note names its layout");
@@ -51,4 +72,10 @@ assert.equal(
   "{",
   "a broken body passes for Maestro to refuse",
 );
+assert.equal(
+  JSON.parse(labelNote(posted + "?x=1", "POST", '{"id":"1"}', "mobile")).client,
+  "mobile",
+  "a query string does not hide the annotations path",
+);
+assert.equal(labelNote(posted, "POST", "[1]", "tablet"), "[1]", "an array passes for Maestro to refuse");
 console.log("selfcheck-design-proxy: all cases passed");
