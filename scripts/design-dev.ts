@@ -8,7 +8,13 @@ import type { Plugin } from "vite";
 import { execFileSync } from "node:child_process";
 import { Readable } from "node:stream";
 
-import { designUpstream, labelNote, MAESTRO } from "../src/shared/design-proxy";
+import {
+  bodyTypeAllowed,
+  designUpstream,
+  isRedirect,
+  labelNote,
+  MAESTRO,
+} from "../src/shared/design-proxy";
 import { DEVICE_COOKIE, resolveDeviceSurface } from "../src/shared/device";
 
 export function designDev(project: string): Plugin {
@@ -23,13 +29,27 @@ export function designDev(project: string): Plugin {
         const url = req.url ?? "";
         if (!/^\/(api\/design|design\.md)([/?]|$)/.test(url)) return next();
         const fail = (status: number, error: string) => {
+          if (res.headersSent) return void res.end();
           res.statusCode = status;
           res.setHeader("Content-Type", "application/json");
           res.end(JSON.stringify({ error }));
         };
+        // The key rides on every forwarded request: only this machine may use the proxy,
+        // even when `astro dev --host` puts the dev server on the LAN.
+        const from = req.socket.remoteAddress ?? "";
+        // A local tunnel or reverse proxy also connects from loopback: refuse what it forwards,
+        // and a Host that is not this machine (DNS rebinding).
+        const forwarded = ["x-forwarded-for", "forwarded", "cf-connecting-ip"].some(
+          (h) => req.headers[h],
+        );
+        const localHost = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req.headers.host ?? "");
+        if (!["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(from) || forwarded || !localHost) {
+          return fail(403, "The design proxy answers this machine only");
+        }
         const method = req.method ?? "GET";
         const path = designUpstream(project, method, url, req.headers["sec-fetch-site"] as string);
         if (!path) return fail(403, "Not allowed through the app");
+        if (!bodyTypeAllowed(method, req.headers["content-type"])) return fail(415, "Send JSON");
         const { surface } = resolveDeviceSurface({
           userAgent: req.headers["user-agent"],
           cookie: req.headers.cookie?.match(new RegExp(`(?:^|; )${DEVICE_COOKIE}=([^;]*)`))?.[1],
@@ -40,6 +60,10 @@ export function designDev(project: string): Plugin {
           key ??= execFileSync("tokens", ["show", "WORKER_API_KEY", "--value-only"], {
             encoding: "utf8",
           }).trim();
+          if (!key) {
+            key = undefined;
+            return fail(500, "tokens returned no WORKER_API_KEY");
+          }
           const upstream = await fetch(MAESTRO + path, {
             method,
             headers: {
@@ -57,7 +81,13 @@ export function designDev(project: string): Plugin {
                     surface,
                   ),
             signal: gone.signal,
+            // Never follow a redirect with the bearer attached.
+            redirect: "manual",
           });
+          if (isRedirect(upstream.status)) {
+            await upstream.body?.cancel();
+            return fail(502, `Colby Maestro redirected (${upstream.status})`);
+          }
           res.statusCode = upstream.status;
           res.setHeader("Content-Type", upstream.headers.get("content-type") ?? "application/json");
           res.flushHeaders();

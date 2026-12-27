@@ -9,14 +9,12 @@
 
 # Where it lives now
 
-**Colby Maestro is a Cloudflare Worker.** The REST API, the MCP server and the
-operator console are all hosted on it. **The primary front door is the tunnel
-`maestro.hacolby.app`** — a Cloudflare tunnel to the colby-maestro app running
-locally, faster than the Worker and clear of its `exceeded Worker memory` error.
-It serves the same surface — `/llms.txt`, `/mcp`, `/openapi.json`, `/api/*`, plus
+**Colby Maestro runs on Proxmox LXC 145 (`192.168.1.61`), not on Cloudflare
+Workers.** The REST API, the MCP server and the operator console are all hosted
+there. **The front door is the tunnel `maestro.hacolby.app`.** It serves the surface — `/llms.txt`, `/mcp`, `/openapi.json`, `/api/*`, plus
 `/overview` and `/docs/agents` (all 200 on the tunnel, re-checked 2026-11-28) —
-under the same `WORKER_API_KEY` bearer, and the Worker is the fallback when it is
-down.
+under the same `WORKER_API_KEY` bearer. On the LAN, or when the tunnel is down,
+use `http://192.168.1.61`. `colby-maestro.hacolby.workers.dev` answers 404 on every route (measured 2026-12-21) — never fall back to it or deploy to it.
 **The database is Postgres, not D1** —
 `maestro` on LXC 109, reached through Hyperdrive; the D1 binding was removed on
 2026-09-26, and `drizzle/*.sql` at the top level are its retired migrations.
@@ -29,7 +27,7 @@ Schema work therefore means `backend/db/schemas/**` (pgTable) and `drizzle/pg`:
 | **Agent guide (canonical)** | `https://maestro.hacolby.app/docs/agents` |
 | MCP endpoint | `https://maestro.hacolby.app/mcp` |
 | API contract | `https://maestro.hacolby.app/openapi.json` |
-| **Fallback host** | `https://colby-maestro.hacolby.workers.dev` — the Worker serves every route above under the same auth when the tunnel is down |
+| **Fallback host** | `http://192.168.1.61` (LAN, LXC 145) — same routes, same auth. Not the old Worker host: it answers 404 |
 | Liveness | `/api/ping` (**unauthenticated**), `/health` (dependency checks) |
 | Raw token telemetry | `https://agents.hacolby.app/api/submit/token-usage` — a FastAPI service on LXC 109, not the Worker. The plugin's `TokenUsage` hook posts to it; you do not call it by hand |
 | Source | `/Volumes/Projects/workers/colby-maestro` |
@@ -84,7 +82,7 @@ line, which is the handoff this setup exists to avoid.
 
 **To link a session to an issue: name the integer issue_id in your next message.** The
 prompt hook reads it and links it (`source: prompt`). That works in a worktree.
-With no plugin, `POST /api/agents/heartbeat` with `session_key` and `task_id`
+With no plugin, `POST /api/agents/heartbeat` with `session_key` and `issue_id`
 does the same thing. There is no `/bind` route among the 314 paths; linking is
 per-session plugin state plus that heartbeat.
 
@@ -189,7 +187,7 @@ and do not ask Justin to restart anything:
 
 ```bash
 K=$(tokens show WORKER_API_KEY --value-only)
-B=https://maestro.hacolby.app   # Worker fallback: https://colby-maestro.hacolby.workers.dev
+B=https://maestro.hacolby.app   # LAN fallback: http://192.168.1.61
 curl -s -H "Authorization: Bearer $K" "$B/api/briefing?repo_path=$PWD"
 curl -s -H "Authorization: Bearer $K" "$B/api/issues?project_key=<key>"
 curl -s -X POST -H "Authorization: Bearer $K" -H 'Content-Type: application/json' \
@@ -237,10 +235,10 @@ goes stale and then misdates everything under it:
   `"estimate": {"total_tokens": N}`, N a whole number greater than 0 that you
   sized yourself, plus optional `confidence` (`low` | `medium` | `high`). `N` in
   the curl above is deliberately not JSON, so a copied example fails instead of
-  storing a placeholder. A replace (a body naming `task_id`) does not need one.
-- *(Fixed 2026-09-13: the unscoped `GET /api/tasks` used to 500 and now returns
-  200. Scoping with `project_key` is still cheaper, and `GET /api/briefing` is
-  still the better call for "what am I supposed to be doing".)*
+  storing a placeholder. A replace (a body naming `issue_id`) does not need one.
+- `/api/tasks` is retired and answers 410 Gone (measured 2026-12-21). Use
+  `/api/issues?project_key=<key>`; `GET /api/briefing` is still the better call
+  for "what am I supposed to be doing".
 
 **Never coalesce an API response into a success string.** The two worklog traps
 above both reached Justin as "recorded" because the call site was
@@ -320,13 +318,14 @@ not have — `mcp__colby-maestro__*` looks like the obvious name and is the wron
 server. Check:
 
 ```bash
-K=$(tokens show WORKER_API_KEY --value-only); B=https://maestro.hacolby.app   # Worker fallback: https://colby-maestro.hacolby.workers.dev
+K=$(tokens show WORKER_API_KEY --value-only); B=https://maestro.hacolby.app   # LAN fallback: http://192.168.1.61
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $K" "$B/api/issues/<issue_id>"
 ```
 
 `404` means your work exists only on this Mac. Re-`POST` that one issue to
-`/api/issues` (same `task_id`, plus `task_type`, `priority`, `severity` and an `estimate`:
-the Worker has never seen that row, so to it this is a create) and move on.
+`/api/issues` as a create: no `issue_id` (the server assigns one, and an id it has never
+seen is refused), plus `task_type`, `priority`, `severity` and an `estimate`. Use the id
+it returns from then on, and move on.
 
 **3. Never run `worker_sync_tool(dry_run=False)` to publish your own issue.** It
 reconciles *everything* — on 2026-09-13 that was 150 tasks across other agents'
@@ -527,14 +526,23 @@ guide is the authority on all of it:
   `POST /api/issues/{issueId}/claim` mints a `claim_key` and returns your briefing.
   Every write to a claimed issue carries that key or is refused with 409 — it is
   what stops two agents silently overwriting each other.
-- **Keep the status honest while you work.** `backlog` → `todo` → `in_progress`
-  (requires an assignee) → `review` / `blocked`. Move to `blocked` the moment you
-  are blocked and say what by. An issue parked in `in_progress` while you wait is a
-  lie that costs somebody an hour.
-- **Close with the status that tells the truth** — `done`, `resolved`,
-  `wont_fix`, `duplicate`, `closed`. All five clear the board; they differ in what
-  they claim happened. Closing is not deleting (`task_delete_tool` is a soft
-  delete with `task_restore_tool` as its inverse).
+- **Keep the status honest while you work.** Status keys change (`backlog` is
+  retired), so read them from `GET /api/taxonomy?kind=status` and go by each row's
+  `category`: `todo`, `active` or `done`. There is no Blocked status: keep your
+  working status and add a `blocked_by` relation naming the blocker. An issue parked
+  as active while nobody works it is a lie that costs somebody an hour.
+- **Close with the status that tells the truth**: pick a row from
+  `GET /api/taxonomy?kind=status` whose category is `done` and whose `is_active`
+  is true (retired rows are still listed). Those statuses all clear the board; they
+  differ in what they claim happened. Finished work goes to the `done`-category row
+  with `is_review_step` true (not an `active`-category review row), with a verifier
+  named (`issue_people`, role `verifier`) and the completion report attached. The
+  verifier is always an agent, never Justin or another person: never ask a human to
+  verify a change to close an issue ("Only an agent verifies" in `~/AGENTS.md`).
+  Only the verifier moves it on to the verified status. A duplicate close carries
+  `duplicate_of_issue_id` in the same PATCH, or it is refused with 400. Closing is
+  not deleting (`task_delete_tool` is a soft delete with `task_restore_tool` as its
+  inverse).
 - **Ask what is left by category:** `status_category="-done"`, never a
   hand-written `status != "done"` — the taxonomy is operator-editable at runtime.
 - **The worklog is the record and how you are visible.** Append at every real
@@ -553,7 +561,8 @@ guide is the authority on all of it:
 Before finishing: status reflects reality and is terminal if the work is over, a
 final worklog entry says what changed and what is left, and anything the next
 agent would want is written where it will be read. **An unfinished issue left
-`in_progress` by a session that ended is worse than one never created.**
+in an `active`-category status by a session that ended is worse than one never
+created.**
 
 # A design lives in a Maestro plan and in the repo. Both, in full.
 
@@ -651,8 +660,8 @@ Through the connector's `execute`:
 async () => codemode.request({ method: "POST", path: "/api/issues", body: {
   project_key: "colby-ecosystem", repo_path: "/Users/126colby/.colby-ecosystem",
   title: "PROPOSAL: Push workflow files over SSH",
-  description: "Token paths need the workflow scope; SSH does not. Measured on one commit pushed both ways.",
-  status: "backlog", priority: "p2", severity: "s3", task_type: "chore",   // rate both yourself
+  description: "## Why\n\nToken paths need the workflow scope; SSH does not. Measured on one commit pushed both ways.\n\n## What is needed\n\nA rule in the github block: push `.github/workflows/*` changes over SSH.",
+  status: "new", priority: "p2", severity: "s3", task_type: "chore",   // rate both yourself; "new" was todo-category on 2026-12-25, recheck GET /api/taxonomy?kind=status
   tags: ["proposal", "agents-md"],
   plan_id: "95b7c398ea52", section_ids: ["6268f2184107"],
   estimate: { total_tokens: N, confidence: "medium" },   // N: your own figure, a whole number > 0
@@ -667,6 +676,20 @@ storing a placeholder as somebody's estimate.
 
 A create needs `task_type`, `priority` (`p0` to `p4`), `severity` (`s0` to `s4`)
 and `estimate`. Severity is how bad it is if the change is never made.
+
+**Four more things a create is refused for**, each measured on 2026-12-25 when an
+example in this file still said otherwise:
+
+- **A retired status.** `backlog` answers 400 `status backlog is retired and cannot
+  be assigned to new work.` `new` is accepted. Statuses change, so read
+  `GET /api/taxonomy?kind=status` rather than trusting any key written here.
+- **A description that misses the type's writing guide.** A `chore` needs a
+  `## What is needed` and a `## Why` heading. Other types have their own guide
+  (`writing_guide_md` in `GET /api/taxonomy`); the 400 names the missing section.
+- **A bare file name.** `gh.mjs` is refused; write the full repository path,
+  `templates/scripts/gh.mjs`.
+- **A tag that does not exist.** An agent does not coin tags on an issue write.
+  Reuse one from `GET /api/tags`; the 400 suggests the closest.
 
 Every proposal attaches to its kind's heading in **Proposals to the shared
 standards** (`95b7c398ea52`) — without a heading the Worker refuses it:
@@ -730,12 +753,11 @@ Do not block, and do not silently skip tracking:
    — unauthenticated, so a non-200 here is the host, not your credential. If the
    tunnel is down or you are on the LAN, probe LXC 145 directly:
    `curl -s -o /dev/null -w '%{http_code}' http://192.168.1.61/api/ping`.
-   (The Cloudflare Worker `colby-maestro.hacolby.workers.dev` is paused/off — do
-   not fall back to it or deploy to it.)
+   (`colby-maestro.hacolby.workers.dev` answers 404 on every route (measured 2026-12-21) — never fall back to it or deploy to it.)
 2. If either host is up and MCP is genuinely not, use REST against it (above) —
    the tunnel `https://maestro.hacolby.app` first, LXC 145 `http://192.168.1.61`
    on the LAN / as fallback.
-3. If both are down, keep working and **write the task and worklog entries as
+3. If both are down, keep working and **write the issue and worklog entries as
    soon as it is back**. Say in your final message that tracking was deferred and
    why — a session whose work never appears in the tracker is invisible to
    everyone else.

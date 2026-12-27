@@ -40,7 +40,7 @@ export default defineConfig({
   integrations: [react()],
   vite: {
     plugins: [
-      designDev(process.env.MAESTRO_PROJECT ?? pkg.name),
+      designDev(process.env.MAESTRO_PROJECT || pkg.name),
       // Cast through the Vite plugin type to work around the current
       // Vite/@tailwindcss-vite HotUpdateOptions mismatch without dropping
       // type information entirely.

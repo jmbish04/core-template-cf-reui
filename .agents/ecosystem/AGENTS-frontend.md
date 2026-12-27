@@ -1157,8 +1157,8 @@ Both go to colby-maestro (the control plane; full rules in
 async () => codemode.request({ method: "POST", path: "/api/issues", body: {
   project_key: "colby-ecosystem", repo_path: "/Users/126colby/.colby-ecosystem",
   title: "PROPOSAL: ReUI ops workbench wants a three-region resizable shell, not a mini rail",
-  description: "The mini-rail shell buried the queue; the resizable three-region shell put queue, detail and log side by side. Hit on core-tail.",
-  status: "backlog", priority: "p2", severity: "s3", task_type: "chore",   // rate both yourself
+  description: "## Why\n\nThe mini-rail shell buried the queue; the resizable three-region shell put queue, detail and log side by side. Hit on core-tail.\n\n## What is needed\n\nA rule in the frontend block: an ops workbench uses the three-region resizable shell.",
+  status: "new", priority: "p2", severity: "s3", task_type: "chore",   // rate both yourself; "new" was todo-category on 2026-12-25, recheck GET /api/taxonomy?kind=status
   tags: ["proposal", "agents-md", "reui"],
   plan_id: "95b7c398ea52", section_ids: ["6268f2184107"],
   estimate: { total_tokens: N, confidence: "medium" },   // N: your own figure, a whole number > 0

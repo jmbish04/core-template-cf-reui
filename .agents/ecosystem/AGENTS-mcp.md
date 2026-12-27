@@ -119,7 +119,7 @@ Bring numbers, not an idea:
 **If he says yes:** run a **complete audit** first — every tool, its schema size,
 its handler, its auth, who calls it — then derive a **comprehensive plan**, and
 only then file an **epic plus its child issues** in Colby Maestro
-(via MCP `execute` passing `parent_task_id`, or `POST /api/issues`; remember
+(via MCP `execute` passing `parent_issue_id`, or `POST /api/issues`; remember
 every create needs `task_type`, `priority`, `severity` and
 `estimate.total_tokens`, sized from the audit). The epic carries the measured
 before/after and the audit; each issue is one shippable step. Rules for writing
