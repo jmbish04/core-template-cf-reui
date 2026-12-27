@@ -82,14 +82,21 @@ assert.equal(
   "mobile",
   "a query string does not hide the annotations path",
 );
-assert.equal(labelNote(posted, "POST", "[1]", "tablet"), "[1]", "an array passes for Maestro to refuse");
+assert.equal(
+  labelNote(posted, "POST", "[1]", "tablet"),
+  "[1]",
+  "an array passes for Maestro to refuse",
+);
 assert.equal(go("GET", "http://["), null, "an unparseable URL is refused, not thrown");
 assert.ok(bodyTypeAllowed("DELETE", undefined), "the toolbar's DELETE has no body and no type");
 assert.ok(!bodyTypeAllowed("DELETE", "text/plain"), "a DELETE claiming another type is refused");
 assert.ok(!bodyTypeAllowed("POST", undefined), "a note with no type is refused");
 assert.ok(!bodyTypeAllowed("POST", "text/plain"), "a cross-site-safe type is refused");
 assert.ok(!bodyTypeAllowed("POST", "application/jsonx"), "the subtype must end at json");
-assert.ok(bodyTypeAllowed("PATCH", "Application/JSON; charset=utf-8"), "the type is case-insensitive");
+assert.ok(
+  bodyTypeAllowed("PATCH", "Application/JSON; charset=utf-8"),
+  "the type is case-insensitive",
+);
 assert.ok(isRedirect(302) && isRedirect(308), "redirects are caught");
 assert.ok(!isRedirect(304), "304 Not Modified is not a redirect");
 console.log("selfcheck-design-proxy: all cases passed");
