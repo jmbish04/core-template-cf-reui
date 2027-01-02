@@ -807,7 +807,9 @@ query the control plane?". Just use them and report what you did.
 | **Cloudflare API MCP** (`mcp__cloudflare-api*`, the self-hosted proxy) | `search` / `execute` / `docs` and the Workers CI/CD tools — including **writes**: creating bindings, configuring builds, reading logs |
 | **Cloudflare docs search** | Read-only documentation lookup |
 | **Deploying a Cloudflare Worker** | See "Deploying" in `~/AGENTS-cloudflare-workers.md` — standing authorization, rollback is the safety net |
-| **Commenting on a pull request** | Any PR, yours or another session's, on any repo. Reversible, visible and attributable. Justin, 2026-10-17: "these agents NEVER need to ask permission to comment on PRs, ever". Merging, pushing, closing and reopening are NOT covered. |
+| **Deploying to an LXC or other Proxmox guest** | Same standing authorization as a Worker deploy: never ask, never open a Maestro approval. Snapshot the guest first, then deploy and verify the live service. LXC 145 belongs to the colby-maestro session. Briefing authorization; auto mode may still prompt. |
+| **Shipping a change: PR, conflicts, agent review, fixes, merge on green** | After the one question in "Shipping: one question in chat, then the whole loop", or when Justin asked to ship. Merging covers your own PR once every required check is green. Briefing authorization; auto mode may still prompt. |
+| **Commenting on a pull request** | Any PR, yours or another session's, on any repo. Reversible, visible and attributable. Justin, 2026-10-17: "these agents NEVER need to ask permission to comment on PRs, ever". On another session's PR, merging, pushing, closing and reopening are NOT covered. |
 
 **If a permission prompt still appears for one of these, that is a configuration
 bug, not a signal to stop.** Two known causes, both worth reporting rather than
@@ -830,6 +832,72 @@ Justin", still apply. What is gone is the ceremony, not the care.
 
 ---
 
+# Shipping: one question in chat, then the whole loop
+
+**When work is ready to ship, ask Justin one yes/no question in chat, then do
+the rest without asking again.** Justin, 2026-12-27: he was pasting the same line
+into session after session, and agents had started gating deploys behind Maestro
+approval cards he never asked for.
+
+**The question, word for word, as the last line of your reply:**
+
+> Do you want me to submit the PR, ask agy to review, patch recommended fixes, and merge when checks go green, using Woodpecker?
+
+A yes covers the deploy too: he asked that agents never ask about deploys.
+Skip the question when his message already says to ship, merge or deploy, or
+is that same line. That request is the yes. "Open a PR" alone means open it,
+then ask the question.
+
+This question is not a flag. It needs no decision record and no options list
+("Flagging something for Justin" does not apply to it).
+
+**On yes, run all of it. Each step is pre-approved; none needs a second ask:**
+
+1. **Commit and open the PR.** Link it to the Maestro issue in the same step
+   (file the issue first if there is none).
+2. **Fix merge conflicts yourself.** Merge `origin/main` into your branch,
+   resolve, re-run the tests. Never ask whether to resolve one: the answer is
+   always yes. `--force-with-lease` only on your own PR branch. Stop and say so
+   if a resolution would undo what another merged PR meant to do.
+3. **Get a review from another agent.** agy first (`adversarial_review` on the
+   agy-bridge MCP, or `assign agy`). If agy is unavailable, use Codex. If both
+   fail, do not merge unreviewed: say so and stop. Never ask Justin to review.
+4. **Patch what the review gets right.** Push back with evidence on a finding
+   that is wrong, and answer each comment. After a substantive patch, ask the
+   reviewer again.
+5. **Merge when every required check is green** on the head commit, with at
+   least one finished Woodpecker run (`AGENTS-github.md`). Squash-merge with
+   `--match-head-commit`. Never `--admin`. A red check is yours to fix. After 3
+   failed fixes, stop and name the assumption you doubt.
+6. **Deploy and verify the live service.** Where a merge deploys itself
+   (Workers Builds), wait for that build instead of deploying again. Then probe
+   the deployed route or service and quote what it said.
+7. **Clean up.** Close the Maestro issue with a worklog entry, and remove your
+   worktree once the PR shows `MERGED`.
+
+**Data at risk is a reason to back up, not to stop.** Back it up first ("If a
+deploy threatens data" in `AGENTS-cloudflare-workers.md`, `colby-data put` for
+the backup). Stop only when no backup is possible.
+
+**An LXC or other Proxmox guest has no built-in rollback, so make one.** Take a
+`pct snapshot` (or `qm snapshot`) before you change the guest, and name it in
+your report. LXC 145 is Maestro's host: only the colby-maestro session deploys
+there.
+
+**This question lives in chat, not in Maestro.** Do not file it, or any merge or
+deploy approval, as a Maestro approval or questionnaire
+(`POST /api/ai/approvals`, `POST /api/feedback/reviews`). In a session where
+Justin is in the chat, a Maestro card is a second place to answer the same
+thing, and he does not want that middle ground. Maestro approvals are for runs
+with nobody in the chat: `assign` farm runs, cron and other headless runs.
+Justin decided this exception on 2026-12-27. Until Maestro's `llms.txt` says
+so too, this block wins for these approvals only.
+
+**A permission prompt on a deploy is not a reason to ask in prose.** If the
+harness blocks a deploy, report the exact refusal once and name the rule that
+would allow it. Do not add the rule yourself, and do not open a Maestro card.
+
+---
 # Never report a block you have not measured
 
 **When Justin tells you to do something, "it's impossible" and "I don't have

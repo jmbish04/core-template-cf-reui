@@ -29,7 +29,7 @@
     "deps:lockfile": "corepack pnpm install --no-frozen-lockfile && wrangler types",
     "deps:update": "corepack pnpm update --latest && corepack pnpm install --no-frozen-lockfile && wrangler types",
     "design:shots": "node scripts/design-shots.mjs",
-    "selfcheck": "for f in scripts/selfcheck*.mjs; do node --no-warnings=MODULE_TYPELESS_PACKAGE_JSON \"$f\" || exit 1; done && node scripts/check-d1-not-inherited.mjs --self-check",
+    "selfcheck": "for f in scripts/selfcheck*.mjs; do if [ \"$f\" = scripts/selfcheck-design-route.mjs ]; then tsx \"$f\"; else node --no-warnings=MODULE_TYPELESS_PACKAGE_JSON \"$f\"; fi || exit 1; done && node scripts/check-d1-not-inherited.mjs --self-check",
     "typecheck": "tsc --noEmit",
     "guardian:project": "node scripts/set-guardian-project.mjs",
     "guardian:project:check": "node scripts/set-guardian-project.mjs --check",
@@ -102,6 +102,7 @@
     "oxlint": "^1.86.0",
     "playwright-core": "^1.66.0",
     "shadcn": "^4.21.0",
+    "tsx": "^4.23.16",
     "typescript": "^7.0.2",
     "wrangler": "^4.144.0"
   },
